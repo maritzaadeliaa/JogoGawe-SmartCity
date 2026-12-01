@@ -123,7 +123,7 @@ def render_dashboard_page() -> None:
         )
     with k3:
         st.write("")
-        csv_laporan = df_bulanan.to_csv(index=False).encode("utf-8")
+        csv_laporan = df_bulanan.to_csv(index=False).encode("utf-8-sig")
         st.download_button(
             label="⬇ Unduh Laporan Bulanan (CSV)",
             data=csv_laporan,
