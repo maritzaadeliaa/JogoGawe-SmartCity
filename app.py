@@ -29,6 +29,15 @@ ui_components.load_custom_css(str(css_file))
 
 if "auth_user" not in st.session_state:
     st.session_state["auth_user"] = None
+if "active_page" not in st.session_state:
+    st.session_state["active_page"] = "Simulasi Chatbot"
+
+PAGES = ["Simulasi Chatbot", "Login Petugas", "Dashboard Disperinaker"]
+
+
+def _set_page(target: str) -> None:
+    st.session_state["active_page"] = target
+
 
 # Sidebar Navigasi
 with st.sidebar:
@@ -45,11 +54,14 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
 
-    page = st.radio(
+    selected_sidebar = st.radio(
         "Menu Aplikasi",
-        ["Simulasi Chatbot", "Login Petugas", "Dashboard Disperinaker"],
-        index=0,
+        PAGES,
+        index=PAGES.index(st.session_state["active_page"]),
     )
+    if selected_sidebar != st.session_state["active_page"]:
+        st.session_state["active_page"] = selected_sidebar
+        st.rerun()
 
     st.divider()
     auth_user = st.session_state.get("auth_user")
@@ -69,6 +81,22 @@ with st.sidebar:
         )
     else:
         st.caption("Status: Belum login (akses publik hanya ke Simulasi Chatbot).")
+
+# Navigasi cepat di atas halaman (tetap terlihat meski sidebar ditutup / di mobile)
+nav_cols = st.columns(3)
+for idx, p_name in enumerate(PAGES):
+    is_active = st.session_state["active_page"] == p_name
+    with nav_cols[idx]:
+        st.button(
+            p_name,
+            key=f"top_nav_{p_name}",
+            type="primary" if is_active else "secondary",
+            use_container_width=True,
+            on_click=_set_page,
+            args=(p_name,),
+        )
+
+page = st.session_state["active_page"]
 
 # Routing halaman
 if page == "Simulasi Chatbot":

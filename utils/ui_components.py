@@ -19,13 +19,16 @@ def _clean_html(raw: str) -> str:
     return "".join(line.strip() for line in raw.splitlines())
 
 
-def _render_raw_html(raw_html: str) -> None:
+def render_raw_html(raw_html: str) -> None:
     """Render HTML murni menggunakan st.html jika tersedia, atau fallback ke st.markdown."""
     cleaned = _clean_html(raw_html)
     if hasattr(st, "html"):
         st.html(cleaned)
     else:
         st.markdown(cleaned, unsafe_allow_html=True)
+
+
+_render_raw_html = render_raw_html
 
 
 def render_demo_banner() -> None:
@@ -140,8 +143,53 @@ def _format_cards_html(cards: list[dict], card_type: str) -> str:
     return ""
 
 
-def render_chat_shell(messages: list[dict]) -> None:
-    """Render seluruh bingkai chatbot (header + pesan) dalam satu st.markdown agar rapi."""
+def _icon_for_option(label: str) -> str:
+    """Pilih ikon Material Symbols yang sesuai untuk tombol opsi di dalam bubble."""
+    low = label.lower()
+    if "pelatihan" in low:
+        return "school"
+    if "lowongan" in low:
+        return "badge"
+    if "bpjs" in low or "iuran" in low or "hitung" in low:
+        return "calculate"
+    if "agen" in low or "bantuan" in low:
+        return "support_agent"
+    if "kembali" in low or "menu" in low:
+        return "arrow_back"
+    if "rujukan" in low:
+        return "assignment_turned_in"
+    if "tidak" in low:
+        return "cancel"
+    if "setuju" in low:
+        return "check_circle"
+    if "rw " in low:
+        return "location_on"
+    return "chevron_right"
+
+
+def _format_in_bubble_options(options: list[str]) -> str:
+    """Render daftar tombol quick-reply di dalam bubble bot."""
+    if not options:
+        return ""
+    btns = []
+    for opt in options:
+        icon = _icon_for_option(opt)
+        esc = html.escape(opt)
+        btns.append(
+            f'<button type="button" class="in-bubble-btn" data-qr-label="{esc}">'
+            f'<span class="material-symbols-outlined">{icon}</span>'
+            f'<span>{esc}</span>'
+            f'</button>'
+        )
+    return f'<div class="in-bubble-options">{"".join(btns)}</div>'
+
+
+def render_chat_shell(
+    messages: list[dict],
+    quick_replies: list[str] | None = None,
+    demo_running: bool = False,
+) -> None:
+    """Render seluruh bingkai chatbot (header + pesan + opsi di dalam bubble) dalam satu panggilan."""
     bubbles_html = [
         '<div class="chat-shell">',
         _chat_header_html(),
@@ -149,7 +197,12 @@ def render_chat_shell(messages: list[dict]) -> None:
         '<div class="chat-date-divider"><span class="chat-date-pill">Hari ini</span></div>',
     ]
 
-    for msg in messages:
+    last_bot_idx = -1
+    for i, m in enumerate(messages):
+        if m.get("role", "bot") == "bot":
+            last_bot_idx = i
+
+    for idx, msg in enumerate(messages):
         role = msg.get("role", "bot")
         text_html = html.escape(str(msg.get("text", ""))).replace("\n", "<br>")
         time_str = html.escape(str(msg.get("time", "09.15")))
@@ -171,6 +224,9 @@ def render_chat_shell(messages: list[dict]) -> None:
             )
         else:
             cards_html = _format_cards_html(cards, card_type)
+            opts_html = ""
+            if idx == last_bot_idx and quick_replies and not demo_running:
+                opts_html = _format_in_bubble_options(quick_replies)
             bubbles_html.append(
                 _clean_html(
                     f"""
@@ -181,6 +237,7 @@ def render_chat_shell(messages: list[dict]) -> None:
                         <div class="bubble-bot">
                             <div>{text_html}</div>
                             {cards_html}
+                            {opts_html}
                             <div class="msg-time"><span>{time_str}</span></div>
                         </div>
                     </div>
@@ -190,7 +247,7 @@ def render_chat_shell(messages: list[dict]) -> None:
 
     bubbles_html.append("</div></div>")
     _render_raw_html("".join(bubbles_html))
-    # Auto-scroll ke pesan terbaru di dalam kontainer chat
+    # Auto-scroll ke pesan terbaru + hubungkan klik tombol di dalam bubble ke bridge Streamlit
     components.html(
         f"""
         <script>
@@ -201,10 +258,23 @@ def render_chat_shell(messages: list[dict]) -> None:
                 if (el) {{
                     el.scrollTop = el.scrollHeight;
                 }}
+                var btns = doc.querySelectorAll('.in-bubble-btn');
+                btns.forEach(function(b) {{
+                    b.onclick = function() {{
+                        var targetText = b.getAttribute('data-qr-label');
+                        var stBtns = doc.querySelectorAll('button');
+                        for (var i = 0; i < stBtns.length; i++) {{
+                            if (stBtns[i].innerText && stBtns[i].innerText.trim() === targetText) {{
+                                stBtns[i].click();
+                                break;
+                            }}
+                        }}
+                    }};
+                }});
             }} catch (e) {{}}
         }})();
         </script>
-        <!-- msg_count:{len(messages)} -->
+        <!-- msg_count:{len(messages)}_{len(quick_replies or [])} -->
         """,
         height=0,
     )

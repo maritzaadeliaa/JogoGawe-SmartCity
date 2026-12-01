@@ -5,7 +5,7 @@ from __future__ import annotations
 import streamlit as st
 
 from utils.constants import DUMMY_USERS
-from utils.ui_components import render_demo_banner
+from utils.ui_components import render_demo_banner, render_raw_html
 
 
 def render_login_page() -> None:
@@ -14,7 +14,7 @@ def render_login_page() -> None:
 
     _, center_col, _ = st.columns([1, 1.6, 1])
     with center_col:
-        st.markdown(
+        render_raw_html(
             """
             <div class="dash-header" style="margin-bottom:14px;">
                 <div>
@@ -23,17 +23,16 @@ def render_login_page() -> None:
                 </div>
                 <span class="tls-badge">🔒 Terenkripsi TLS (simulasi)</span>
             </div>
-            """,
-            unsafe_allow_html=True,
+            """
         )
 
         auth_user = st.session_state.get("auth_user")
         if auth_user:
             st.success(f"Anda sudah masuk sebagai **{auth_user['nama']}**.")
-            st.markdown(
+            render_raw_html(
                 f"""
                 <div class="section-card" style="margin-top:8px;">
-                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
                         <span><b>Peran Aktif:</b> <span class="role-badge">{auth_user['role']}</span></span>
                         <span class="tls-badge">🔒 Terenkripsi TLS (simulasi)</span>
                     </div>
@@ -43,8 +42,7 @@ def render_login_page() -> None:
                         • Hak Unggah Katalog CSV/XLSX: <b>{'Ya' if auth_user['can_upload_csv'] else 'Tidak (Hanya Lihat & Unduh)'}</b>
                     </div>
                 </div>
-                """,
-                unsafe_allow_html=True,
+                """
             )
             st.write("")
             if st.button("Keluar (Logout)", use_container_width=True):
@@ -73,13 +71,12 @@ def render_login_page() -> None:
                 else:
                     st.error("Username atau kata sandi salah.")
 
-        st.markdown(
+        render_raw_html(
             """
             <div class="section-card" style="font-size:12px;color:#434750;">
                 <b>Akun Dummy untuk Demo:</b><br>
                 • <code>petugas</code> / <code>petugas123</code> → Lihat dashboard &amp; unduh laporan<br>
                 • <code>admin</code> / <code>admin123</code> → Lihat dashboard, unduh laporan, &amp; impor CSV/XLSX katalog
             </div>
-            """,
-            unsafe_allow_html=True,
+            """
         )

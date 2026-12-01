@@ -17,7 +17,7 @@ from utils.data_generator import (
     load_statistik_bulanan,
     load_statistik_rw,
 )
-from utils.ui_components import render_demo_banner, render_metric_card
+from utils.ui_components import render_demo_banner, render_metric_card, render_raw_html
 
 
 def _pct_change(current: int, prev: int) -> float:
@@ -36,7 +36,7 @@ def render_dashboard_page() -> None:
         return
 
     # Header Dashboard
-    st.markdown(
+    render_raw_html(
         f"""
         <div class="dash-header">
             <div>
@@ -50,8 +50,7 @@ def render_dashboard_page() -> None:
                 <span class="tls-badge">🔒 Terenkripsi TLS (simulasi)</span>
             </div>
         </div>
-        """,
-        unsafe_allow_html=True,
+        """
     )
 
     df_bulanan = load_statistik_bulanan()
