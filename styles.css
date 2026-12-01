@@ -1,0 +1,466 @@
+@import url('https://fonts.googleapis.com/css2?family=Alata&family=Archivo:wght@600;700&family=Instrument+Sans:wght@400;500;600;700&family=Lato:wght@400;700&family=Red+Hat+Mono:wght@500&family=Source+Code+Pro:wght@500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block');
+
+/* Sembunyikan elemen bawaan Streamlit yang mengganggu */
+#MainMenu { visibility: hidden; }
+footer { visibility: hidden; }
+.stDeployButton { display: none !important; }
+[data-testid="stToolbar"] { display: none !important; }
+[data-testid="stDecoration"] { display: none !important; }
+
+/* Atur jarak atas halaman agar tidak tertutup bar header bawaan Streamlit */
+[data-testid="stHeader"] {
+    background: transparent !important;
+}
+.block-container {
+    padding-top: 3.5rem !important;
+    padding-bottom: 2rem !important;
+}
+
+/* Sidebar styling terinspirasi Dashboard Disperinaker */
+[data-testid="stSidebar"] {
+    background-color: #FFFFFF !important;
+    border-right: 1px solid #C3C6D2 !important;
+}
+
+/* Banner wajib di setiap halaman */
+.demo-banner {
+    background-color: #D1E0FF;
+    color: #172B4D;
+    border: 1px solid #C3C6D2;
+    border-radius: 8px;
+    padding: 8px 14px;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: 'Lato', sans-serif;
+    font-size: 12px;
+}
+.demo-banner-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.demo-banner-tag {
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    background: #1F4E8C;
+    color: #FFFFFF;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    font-size: 11px;
+}
+.demo-banner-right {
+    font-family: 'Source Code Pro', monospace;
+    font-size: 11px;
+    color: #172B4D;
+}
+
+/* ================= CHATBOT STYLES (Stitch ACUAN VISUAL) ================= */
+.chat-shell {
+    max-width: 440px;
+    margin: 0 auto;
+    background-color: #F5FCEF;
+    border: 1px solid #BDCAB9;
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 4px 18px rgba(23, 29, 22, 0.06);
+}
+.chat-header {
+    background-color: #FFFFFF;
+    border-bottom: 1px solid #BDCAB9;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.chat-header-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.chat-avatar-wrap {
+    position: relative;
+    width: 40px;
+    height: 40px;
+}
+.chat-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 9999px;
+    background-color: #25A244;
+    color: #FFFFFF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+}
+.chat-online-dot {
+    position: absolute;
+    bottom: 0;
+    right: 0;
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
+    background-color: #25A244;
+    border: 2px solid #FFFFFF;
+}
+.chat-title {
+    font-family: 'Alata', sans-serif;
+    font-size: 19px;
+    color: #171D16;
+    margin: 0;
+    line-height: 1.2;
+}
+.chat-subtitle {
+    font-family: 'Instrument Sans', sans-serif;
+    font-size: 12px;
+    color: #006B25;
+    margin: 0;
+}
+.chat-body {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background-color: #F5FCEF;
+    height: clamp(320px, 52vh, 480px);
+    overflow-y: auto;
+    scroll-behavior: smooth;
+}
+.chat-date-divider {
+    display: flex;
+    justify-content: center;
+    margin: 2px 0 4px 0;
+}
+.chat-date-pill {
+    background-color: #E9F0E4;
+    color: #3E4A3D;
+    font-family: 'Instrument Sans', sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 4px 12px;
+    border-radius: 9999px;
+}
+.msg-row-bot {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    max-width: 92%;
+}
+.bot-mini-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 9999px;
+    background-color: #BEEFBB;
+    color: #173A1A;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    flex-shrink: 0;
+}
+.bubble-bot {
+    background-color: #FFFFFF;
+    border: 1px solid #BDCAB9;
+    border-radius: 18px 18px 18px 6px;
+    padding: 10px 14px;
+    color: #171D16;
+    font-family: 'Instrument Sans', sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    flex: 1;
+}
+.msg-row-user {
+    display: flex;
+    justify-content: flex-end;
+}
+.bubble-user {
+    background-color: #BEEFBB;
+    color: #173A1A;
+    border-radius: 18px 18px 6px 18px;
+    padding: 10px 14px;
+    max-width: 82%;
+    font-family: 'Instrument Sans', sans-serif;
+    font-size: 14px;
+    line-height: 1.45;
+}
+.msg-time {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 4px;
+    margin-top: 4px;
+    font-family: 'Red Hat Mono', monospace;
+    font-size: 11px;
+    color: #3E4A3D;
+    opacity: 0.85;
+}
+
+/* Kartu Katalog di dalam Chat */
+.chat-card {
+    background-color: #EFF6EA;
+    border: 1px solid #BDCAB9;
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-top: 8px;
+}
+.chat-card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+.chat-card-title {
+    font-family: 'Instrument Sans', sans-serif;
+    font-weight: 600;
+    font-size: 14px;
+    color: #171D16;
+}
+.chat-badge-free {
+    background-color: #BEEFBB;
+    color: #173A1A;
+    font-family: 'Instrument Sans', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    white-space: nowrap;
+}
+.chat-badge-paid {
+    background-color: #E3EADE;
+    color: #3E4A3D;
+    font-family: 'Instrument Sans', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    white-space: nowrap;
+}
+.chat-card-meta {
+    font-family: 'Instrument Sans', sans-serif;
+    font-size: 12px;
+    color: #3E4A3D;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.bpjs-result-amount {
+    font-family: 'Red Hat Mono', monospace;
+    font-size: 20px;
+    font-weight: 700;
+    color: #006B25;
+    margin: 4px 0 8px 0;
+}
+.bpjs-disclaimer {
+    border-top: 1px solid #BDCAB9;
+    margin-top: 8px;
+    padding-top: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #93000A;
+}
+
+/* ================= DASHBOARD DISPERINAKER STYLES ================= */
+.dash-header {
+    background-color: #FFFFFF;
+    border: 1px solid #C3C6D2;
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin-bottom: 18px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.dash-title {
+    font-family: 'Archivo', sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    color: #1A1C20;
+    margin: 0;
+}
+.dash-subtitle {
+    font-family: 'Lato', sans-serif;
+    font-size: 13px;
+    color: #434750;
+    margin: 2px 0 0 0;
+}
+.metric-card {
+    background-color: #FFFFFF;
+    border: 1px solid #C3C6D2;
+    border-radius: 10px;
+    padding: 16px 18px;
+    height: 100%;
+}
+.metric-label {
+    font-family: 'Lato', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    color: #434750;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+.metric-value-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+.metric-value {
+    font-family: 'Archivo', sans-serif;
+    font-size: 30px;
+    font-weight: 700;
+    color: #1A1C20;
+    line-height: 1.1;
+}
+.metric-delta {
+    font-family: 'Lato', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+    color: #157347;
+    background-color: #E8F5EE;
+    padding: 3px 8px;
+    border-radius: 9999px;
+}
+.tls-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background-color: #E8F5EE;
+    color: #157347;
+    border: 1px solid #B7DFC8;
+    border-radius: 9999px;
+    padding: 4px 10px;
+    font-family: 'Lato', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+}
+.role-badge {
+    display: inline-flex;
+    align-items: center;
+    background-color: #D1E0FF;
+    color: #172B4D;
+    border-radius: 9999px;
+    padding: 3px 10px;
+    font-family: 'Lato', sans-serif;
+    font-size: 12px;
+    font-weight: 700;
+}
+.section-card {
+    background-color: #FFFFFF;
+    border: 1px solid #C3C6D2;
+    border-radius: 10px;
+    padding: 16px 18px;
+    margin-top: 14px;
+}
+
+/* ================= RESPONSIVE MOBILE & TABLET ================= */
+.bubble-bot,
+.bubble-user,
+.chat-card-title {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+}
+
+.metric-value-row {
+    flex-wrap: wrap;
+}
+
+@media (max-width: 768px) {
+    .block-container {
+        padding-top: 3.25rem !important;
+        padding-left: 0.75rem !important;
+        padding-right: 0.75rem !important;
+        padding-bottom: 1.25rem !important;
+    }
+
+    .demo-banner {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+        padding: 8px 12px;
+    }
+
+    .demo-banner-left {
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .dash-header {
+        padding: 12px 14px;
+        gap: 10px;
+    }
+
+    .dash-title {
+        font-size: 18px;
+    }
+
+    .metric-card {
+        padding: 12px 14px;
+        margin-bottom: 8px;
+    }
+
+    .metric-value {
+        font-size: 24px;
+    }
+}
+
+@media (max-width: 640px) {
+    .chat-shell {
+        max-width: 100%;
+        border-radius: 12px;
+    }
+
+    .chat-header {
+        padding: 10px 12px;
+    }
+
+    .chat-body {
+        padding: 12px;
+        gap: 10px;
+        height: clamp(270px, 46vh, 390px);
+    }
+
+    .msg-row-bot {
+        max-width: 96%;
+    }
+
+    .bubble-bot,
+    .bubble-user {
+        font-size: 13.5px;
+        padding: 9px 12px;
+    }
+
+    .bubble-user {
+        max-width: 88%;
+    }
+
+    .chat-card-meta {
+        gap: 8px;
+    }
+
+    /* Jaga input & tombol Kirim tetap sejajar di mobile */
+    [data-testid="stForm"] [data-testid="stHorizontalBlock"] {
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+        gap: 8px !important;
+    }
+
+    [data-testid="stForm"] [data-testid="stHorizontalBlock"] > div:first-child {
+        flex: 1 1 auto !important;
+        min-width: 0 !important;
+    }
+
+    [data-testid="stForm"] [data-testid="stHorizontalBlock"] > div:last-child {
+        flex: 0 0 auto !important;
+        width: auto !important;
+        min-width: 74px !important;
+    }
+}

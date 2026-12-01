@@ -1,0 +1,13 @@
+id,posisi,perusahaan,bidang,pendidikan_min,lokasi,gaji,status
+LWG-01,Operator Gudang & Logistik,PT Sinar Logistik Jaya,Logistik & Transportasi,SMP,"Margomulyo, Surabaya",Rp 4.725.000,Formal (PKWT)
+LWG-02,Pengemudi Armada Box,PT Trans Timur Nusantara,Logistik & Transportasi,SMA,"Rungkut, Surabaya",Rp 4.850.000,Formal (PKWT)
+LWG-03,Petugas Kebersihan & Taman,PT Karya Bersih Mandiri,Layanan & Operasional,SD,"Tambaksari, Surabaya",Rp 4.725.000,Formal (PKWT)
+LWG-04,Helper Produksi Kemasan,PT Pangan Sejahtera,Manufaktur & Produksi,SMP,"Karang Pilang, Surabaya",Rp 4.725.000,Formal (PKWTT)
+LWG-05,Operator Mesin Jahit,PT Busana Indah Surabaya,Manufaktur & Produksi,SMP,"Tandes, Surabaya",Rp 4.750.000,Formal (PKWT)
+LWG-06,Teknisi Maintenance Gedung,PT Graha Utama Properti,Teknik & Servis,SMA,"Gubeng, Surabaya",Rp 5.100.000,Formal (PKWT)
+LWG-07,Mekanik Bengkel Resmi,PT Mitra Otomotif Jatim,Teknik & Servis,SMA,"Kenjeran, Surabaya",Rp 4.900.000,Formal (PKWTT)
+LWG-08,Kasir & Pramuniaga Toko,PT Ritel Surabaya Makmur,Ritel & F&B,SMA,"Tambaksari, Surabaya",Rp 4.725.000,Formal (PKWT)
+LWG-09,Barista Gerai Resmi,PT Kopi Nusantara Sejahtera,Ritel & F&B,SMA,"Genteng, Surabaya",Rp 4.800.000,Formal (PKWT)
+LWG-10,Staf Administrasi Gudang,PT Distribusi Prima,Digital & Administrasi,D3,"Wonokromo, Surabaya",Rp 5.200.000,Formal (PKWT)
+LWG-11,Analis Data Operasional,PT Pelabuhan Nusantara Tech,Digital & Administrasi,S1,"Perak, Surabaya",Rp 6.500.000,Formal (PKWTT)
+LWG-12,Supervisor Layanan Pelanggan,PT Niaga Surabaya Digital,Digital & Administrasi,S1,"Tegalsari, Surabaya",Rp 6.200.000,Formal (PKWTT)
