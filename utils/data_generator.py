@@ -26,6 +26,7 @@ PELATIHAN_CSV = DATA_DIR / "katalog_pelatihan.csv"
 LOWONGAN_CSV = DATA_DIR / "katalog_lowongan.csv"
 STATISTIK_CSV = DATA_DIR / "statistik_bulanan.csv"
 RW_STATISTIK_CSV = DATA_DIR / "statistik_rw.csv"
+INTERAKSI_MENU_CSV = DATA_DIR / "interaksi_menu.csv"
 
 # Data PRIBADI (terpisah dari katalog publik, disimpan dengan masking)
 RUJUKAN_CSV = DATA_DIR / "rujukan_bpjs.csv"
@@ -135,6 +136,17 @@ def _generate_statistik_rw() -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def _generate_interaksi_menu() -> pd.DataFrame:
+    """Buat data agregat awal jumlah interaksi chatbot per menu 1-4 (tanpa data pribadi)."""
+    rows = [
+        {"menu_kode": "1", "menu_nama": "1. Info Pelatihan", "jumlah_interaksi": 542},
+        {"menu_kode": "2", "menu_nama": "2. Lowongan Kerja Formal", "jumlah_interaksi": 489},
+        {"menu_kode": "3", "menu_nama": "3. Simulasi Iuran BPJS (BPU)", "jumlah_interaksi": 615},
+        {"menu_kode": "4", "menu_nama": "4. Bantuan Agen RW", "jumlah_interaksi": 198},
+    ]
+    return pd.DataFrame(rows)
+
+
 def _generate_rujukan_bpjs(rng: random.Random) -> pd.DataFrame:
     """Buat 40 data rujukan BPJS fiktif dengan nama dan nomor HP dimasker."""
     first_names = [
@@ -221,6 +233,8 @@ def ensure_data_files(force_reset: bool = False) -> None:
         _generate_statistik_bulanan(rng).to_csv(STATISTIK_CSV, index=False)
     if force_reset or not RW_STATISTIK_CSV.exists():
         _generate_statistik_rw().to_csv(RW_STATISTIK_CSV, index=False)
+    if force_reset or not INTERAKSI_MENU_CSV.exists():
+        _generate_interaksi_menu().to_csv(INTERAKSI_MENU_CSV, index=False)
     if force_reset or not RUJUKAN_CSV.exists():
         _generate_rujukan_bpjs(rng).to_csv(RUJUKAN_CSV, index=False)
     if force_reset or not PENDAMPINGAN_CSV.exists():
@@ -245,6 +259,20 @@ def load_statistik_bulanan() -> pd.DataFrame:
 def load_statistik_rw() -> pd.DataFrame:
     ensure_data_files()
     return pd.read_csv(RW_STATISTIK_CSV)
+
+
+def load_interaksi_menu() -> pd.DataFrame:
+    ensure_data_files()
+    return pd.read_csv(INTERAKSI_MENU_CSV, dtype={"menu_kode": str})
+
+
+def increment_interaksi_menu(menu_kode: str) -> None:
+    """Tambah counter interaksi agregat untuk menu 1-4."""
+    df = load_interaksi_menu()
+    mask = df["menu_kode"].astype(str) == str(menu_kode)
+    if mask.any():
+        df.loc[mask, "jumlah_interaksi"] = df.loc[mask, "jumlah_interaksi"].astype(int) + 1
+        df.to_csv(INTERAKSI_MENU_CSV, index=False)
 
 
 def load_rujukan_bpjs() -> pd.DataFrame:

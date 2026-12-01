@@ -13,6 +13,7 @@ from utils.constants import (
 )
 from utils.data_generator import (
     hitung_estimasi_iuran_bpu,
+    increment_interaksi_menu,
     load_lowongan,
     load_pelatihan,
     mask_name,
@@ -137,6 +138,7 @@ def process_user_input(session_state: dict, raw_input: str) -> None:
     if state == "MENU":
         choice = _match_menu_choice(norm)
         if choice == "1":
+            increment_interaksi_menu("1")
             df_plt = load_pelatihan()
             bidang_list = sorted(df_plt["bidang"].dropna().unique().tolist())
             session_state["chat_state"] = "PELATIHAN_BIDANG"
@@ -149,6 +151,7 @@ def process_user_input(session_state: dict, raw_input: str) -> None:
             return
 
         if choice == "2":
+            increment_interaksi_menu("2")
             df_lwg = load_lowongan()
             bidang_list = sorted(df_lwg["bidang"].dropna().unique().tolist())
             session_state["chat_state"] = "LOWONGAN_BIDANG"
@@ -161,6 +164,7 @@ def process_user_input(session_state: dict, raw_input: str) -> None:
             return
 
         if choice == "3":
+            increment_interaksi_menu("3")
             session_state["chat_state"] = "BPJS_PEKERJAAN"
             _append_msg(
                 session_state,
@@ -176,6 +180,7 @@ def process_user_input(session_state: dict, raw_input: str) -> None:
             return
 
         if choice == "4":
+            increment_interaksi_menu("4")
             session_state["chat_state"] = "AGEN_RW_PILIH"
             _append_msg(
                 session_state,

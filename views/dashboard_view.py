@@ -10,6 +10,7 @@ from utils.constants import PILOT_RWS
 from utils.data_generator import (
     LOWONGAN_CSV,
     PELATIHAN_CSV,
+    load_interaksi_menu,
     load_lowongan,
     load_pelatihan,
     load_pendampingan,
@@ -204,6 +205,23 @@ def render_dashboard_page() -> None:
             .properties(height=290)
         )
         st.altair_chart(bar_chart, use_container_width=True)
+
+    st.divider()
+
+    # 3b. Statistik Interaksi Chatbot per Menu 1-4 (Agregat)
+    st.subheader("Jumlah Interaksi Chatbot per Menu (Agregat)")
+    df_menu = load_interaksi_menu()
+    menu_chart = (
+        alt.Chart(df_menu)
+        .mark_bar(cornerRadiusTopRight=5, cornerRadiusBottomRight=5, color="#1F4E8C")
+        .encode(
+            x=alt.X("jumlah_interaksi:Q", title="Jumlah Interaksi"),
+            y=alt.Y("menu_nama:N", title="Menu Layanan", sort=df_menu["menu_nama"].tolist()),
+            tooltip=["menu_nama", "jumlah_interaksi"],
+        )
+        .properties(height=190)
+    )
+    st.altair_chart(menu_chart, use_container_width=True)
 
     st.divider()
 
