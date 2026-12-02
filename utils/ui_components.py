@@ -1,300 +1,273 @@
-"""Komponen UI HTML/CSS untuk meniru desain Stitch di Streamlit."""
+"""Potongan HTML untuk bagian UI yang tidak disediakan Streamlit."""
 
 from __future__ import annotations
 
+import base64
 import html
+from pathlib import Path
+
 import streamlit as st
-import streamlit.components.v1 as components
+
+# Setiap layanan punya warna dan ikon sendiri, dipakai di beranda, chat, dan dashboard.
+# (kunci, nama, ikon Material Symbols, warna utama, warna latar lembut, deskripsi)
+SERVICES = [
+    ("pelatihan", "Info pelatihan", "school", "#2563EB", "#E8F0FE",
+     "Pelatihan vokasi per bidang, dengan durasi, biaya, dan kuota."),
+    ("lowongan", "Lowongan kerja formal", "work", "#7C3AED", "#F1EAFE",
+     "Disaring menurut bidang dan pendidikan terakhir."),
+    ("bpjs", "Simulasi iuran BPJS (BPU)", "health_and_safety", "#D97706", "#FEF3E2",
+     "Perkiraan iuran JKK dan JKM, lalu rujukan ke kanal resmi BPJS."),
+    ("agen", "Bantuan agen RW", "diversity_3", "#E11D48", "#FDE8EE",
+     "Minta agen RW datang mendampingi."),
+]
+SERVICE_BY_KEY = {s[0]: s for s in SERVICES}
 
 
-def load_custom_css(css_path: str = "styles.css") -> None:
-    """Muat file styles.css ke dalam halaman Streamlit."""
-    with open(css_path, "r", encoding="utf-8") as f:
-        css = f.read()
-    st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
-
-
-def _clean_html(raw: str) -> str:
-    """Hapus indentasi berlebih agar Markdown Streamlit tidak menganggap HTML sebagai code block."""
-    return "".join(line.strip() for line in raw.splitlines())
-
-
-def render_raw_html(raw_html: str) -> None:
-    """Render HTML murni menggunakan st.html jika tersedia, atau fallback ke st.markdown."""
-    cleaned = _clean_html(raw_html)
-    if hasattr(st, "html"):
-        st.html(cleaned)
-    else:
-        st.markdown(cleaned, unsafe_allow_html=True)
-
-
-_render_raw_html = render_raw_html
-
-
-def render_demo_banner() -> None:
-    """Tampilkan banner kecil DATA SIMULASI UNTUK DEMO di setiap halaman."""
-    _render_raw_html(
-        f"""
-        <div class="demo-banner">
-            <div class="demo-banner-left">
-                <span class="demo-banner-tag">DATA SIMULASI UNTUK DEMO</span>
-                <span>Wilayah Pilot: Kecamatan Tambaksari (RW 01, RW 02, RW 03) — Kota Surabaya</span>
-            </div>
-            <div class="demo-banner-right">Mode: Offline / Dummy Lokal</div>
-        </div>
-        """
-    )
-
-
-def _chat_header_html() -> str:
-    """HTML header chatbot JogoGawe tanpa logo WhatsApp asli."""
-    return _clean_html(
-        """
-        <div class="chat-header">
-            <div class="chat-header-left">
-                <div class="chat-avatar-wrap">
-                    <div class="chat-avatar">
-                        <span class="material-symbols-outlined">work_outline</span>
-                    </div>
-                    <span class="chat-online-dot" title="Bot aktif"></span>
-                </div>
-                <div>
-                    <p class="chat-title">JogoGawe</p>
-                    <p class="chat-subtitle">Asisten Kerja Surabaya • Online</p>
-                </div>
-            </div>
-            <span class="material-symbols-outlined" style="color:#3E4A3D;">more_vert</span>
-        </div>
-        """
-    )
-
-
-def _format_cards_html(cards: list[dict], card_type: str) -> str:
-    """Bangun HTML kartu pelatihan, lowongan, atau hasil BPJS di dalam bubble bot."""
-    if not cards:
-        return ""
-
-    if card_type == "pelatihan":
-        parts = []
-        for item in cards:
-            biaya = str(item.get("biaya", "Gratis"))
-            badge_cls = "chat-badge-free" if biaya.lower() == "gratis" else "chat-badge-paid"
-            parts.append(
-                _clean_html(
-                    f"""
-                    <div class="chat-card">
-                        <div class="chat-card-head">
-                            <span class="chat-card-title">{html.escape(str(item['nama']))}</span>
-                            <span class="{badge_cls}">{html.escape(biaya)}</span>
-                        </div>
-                        <div class="chat-card-meta">
-                            <span>⏱ {html.escape(str(item['durasi']))}</span>
-                            <span>👥 Kuota {html.escape(str(item['kuota']))}</span>
-                            <span>📍 {html.escape(str(item['lokasi']))}</span>
-                        </div>
-                    </div>
-                    """
-                )
-            )
-        return "".join(parts)
-
-    if card_type == "lowongan":
-        parts = []
-        for item in cards:
-            parts.append(
-                _clean_html(
-                    f"""
-                    <div class="chat-card">
-                        <div class="chat-card-head">
-                            <span class="chat-card-title">{html.escape(str(item['posisi']))}</span>
-                            <span class="chat-badge-free">{html.escape(str(item['status']))}</span>
-                        </div>
-                        <div class="chat-card-meta">
-                            <span>🏢 {html.escape(str(item['perusahaan']))}</span>
-                            <span>🎓 Min. {html.escape(str(item['pendidikan_min']))}</span>
-                            <span>💰 {html.escape(str(item['gaji']))}</span>
-                            <span>📍 {html.escape(str(item['lokasi']))}</span>
-                        </div>
-                    </div>
-                    """
-                )
-            )
-        return "".join(parts)
-
-    if card_type == "bpjs":
-        item = cards[0]
-        total_fmt = f"Rp {int(item['total']):,}".replace(",", ".")
-        jkk_fmt = f"Rp {int(item['jkk']):,}".replace(",", ".")
-        jkm_fmt = f"Rp {int(item['jkm']):,}".replace(",", ".")
-        return _clean_html(
-            f"""
-            <div class="chat-card">
-                <div style="font-size:12px;font-weight:600;color:#006B25;">Estimasi Iuran Bulanan (BPU)</div>
-                <div class="bpjs-result-amount">{total_fmt}/bulan</div>
-                <div style="font-size:12px;color:#3E4A3D;line-height:1.45;">
-                    • <b>JKK</b> ({jkk_fmt}): Jaminan Kecelakaan Kerja, menanggung biaya medis &amp; santunan cedera kerja.<br>
-                    • <b>JKM</b> ({jkm_fmt}): Jaminan Kematian, santunan tunai bagi ahli waris.
-                </div>
-                <div class="bpjs-disclaimer">{html.escape(str(item['disclaimer']))}</div>
-            </div>
-            """
-        )
-
-    return ""
-
-
-def _icon_for_option(label: str) -> str:
-    """Pilih ikon Material Symbols yang sesuai untuk tombol opsi di dalam bubble."""
+def service_for_label(label: str) -> str | None:
+    """Tebak layanan dari label tombol, untuk mewarnai tombol balasan cepat."""
     low = label.lower()
     if "pelatihan" in low:
-        return "school"
+        return "pelatihan"
     if "lowongan" in low:
-        return "badge"
-    if "bpjs" in low or "iuran" in low or "hitung" in low:
-        return "calculate"
-    if "agen" in low or "bantuan" in low:
-        return "support_agent"
-    if "kembali" in low or "menu" in low:
-        return "arrow_back"
-    if "rujukan" in low:
-        return "assignment_turned_in"
-    if "tidak" in low:
-        return "cancel"
-    if "setuju" in low:
-        return "check_circle"
-    if "rw " in low:
-        return "location_on"
-    return "chevron_right"
+        return "lowongan"
+    if "bpjs" in low or "rujukan" in low:
+        return "bpjs"
+    if "agen" in low:
+        return "agen"
+    return None
 
 
-def _format_in_bubble_options(options: list[str]) -> str:
-    """Render daftar tombol quick-reply di dalam bubble bot."""
-    if not options:
+def rupiah(value: int | float) -> str:
+    """Format angka ke Rupiah gaya Indonesia, misal 24800 -> 'Rp 24.800'."""
+    return f"Rp {int(value):,}".replace(",", ".")
+
+
+def angka(value: int | float) -> str:
+    """Format angka bulat dengan pemisah ribuan titik."""
+    return f"{int(value):,}".replace(",", ".")
+
+
+def persen(value: float) -> str:
+    return f"{value:.1f}%".replace(".", ",")
+
+
+def load_css(path: Path) -> None:
+    st.html(f"<style>{path.read_text(encoding='utf-8')}</style>")
+
+
+def _esc(value: object) -> str:
+    return html.escape(str(value))
+
+
+def icon(name: str, cls: str = "") -> str:
+    return f'<span class="ms {cls}">{_esc(name)}</span>'
+
+
+def icon_tile(name: str, color: str, bg: str, size: str = "") -> str:
+    return f'<span class="jg-tile {size}" style="color:{color};background:{bg}">{icon(name)}</span>'
+
+
+def page_header(eyebrow: str, title: str, subtitle: str = "") -> None:
+    sub = f"<p>{_esc(subtitle)}</p>" if subtitle else ""
+    st.html(
+        f'<div class="jg-page-head"><div class="jg-eyebrow">{_esc(eyebrow)}</div>'
+        f"<h1>{_esc(title)}</h1>{sub}</div>"
+    )
+
+
+def service_cards_html(compact: bool = False) -> str:
+    cls = "jg-svc-grid compact" if compact else "jg-svc-grid"
+    cards = "".join(
+        f'<div class="jg-svc" style="--svc:{color};--svc-bg:{bg}">'
+        f'{icon_tile(ic, color, bg)}<div class="jg-svc-num">0{i}</div>'
+        f'<div class="jg-svc-name">{_esc(name)}</div><div class="jg-svc-desc">{_esc(desc)}</div></div>'
+        for i, (_, name, ic, color, bg, desc) in enumerate(SERVICES, start=1)
+    )
+    return f'<div class="{cls}">{cards}</div>'
+
+
+# ---------------------------------------------------------------------------
+# Chat
+# ---------------------------------------------------------------------------
+
+def _pelatihan_html(item: dict) -> str:
+    biaya = str(item.get("biaya", "Gratis"))
+    tag_cls = "jg-tag" if biaya.lower() == "gratis" else "jg-tag jg-tag-neutral"
+    _, _, ic, color, bg, _ = SERVICE_BY_KEY["pelatihan"]
+    return (
+        f'<div class="jg-item" style="--svc:{color}">'
+        f'<div class="jg-item-top">{icon_tile(ic, color, bg, "sm")}'
+        f'<div class="jg-item-main"><div class="jg-item-title">{_esc(item["nama"])}</div>'
+        f'<div class="jg-item-sub">{icon("schedule")}{_esc(item["durasi"])}'
+        f'<span class="sep"></span>{icon("group")}kuota {_esc(item["kuota"])}</div>'
+        f'<div class="jg-item-sub">{icon("location_on")}{_esc(item["lokasi"])}</div></div>'
+        f'<span class="{tag_cls}">{_esc(biaya)}</span></div></div>'
+    )
+
+
+def _lowongan_html(item: dict) -> str:
+    kontrak = str(item.get("status", "")).replace("Formal ", "").strip("()")
+    _, _, ic, color, bg, _ = SERVICE_BY_KEY["lowongan"]
+    return (
+        f'<div class="jg-item" style="--svc:{color}">'
+        f'<div class="jg-item-top">{icon_tile(ic, color, bg, "sm")}'
+        f'<div class="jg-item-main"><div class="jg-item-title">{_esc(item["posisi"])}</div>'
+        f'<div class="jg-item-sub">{icon("apartment")}{_esc(item["perusahaan"])}</div>'
+        f'<div class="jg-item-sub">{icon("location_on")}{_esc(item["lokasi"])}'
+        f'<span class="sep"></span>{icon("school")}min. {_esc(item["pendidikan_min"])}</div>'
+        f'<div class="jg-item-pay">{_esc(item["gaji"])}<span>/bulan</span></div></div>'
+        f'<span class="jg-tag jg-tag-violet">{_esc(kontrak)}</span></div></div>'
+    )
+
+
+def _bpjs_html(item: dict) -> str:
+    total = max(int(item["total"]), 1)
+    jkk_pct = int(item["jkk"]) / total * 100
+    return (
+        '<div class="jg-item jg-fee">'
+        f'<div class="jg-fee-label">{icon("health_and_safety")}Perkiraan iuran per bulan</div>'
+        f'<div class="jg-fee-total">{rupiah(item["total"])}</div>'
+        f'<div class="jg-fee-bar"><span style="width:{jkk_pct:.0f}%"></span></div>'
+        f'<div class="jg-fee-row"><span><i class="dot jkk"></i>JKK · Jaminan Kecelakaan Kerja</span><span>{rupiah(item["jkk"])}</span></div>'
+        f'<div class="jg-fee-row"><span><i class="dot jkm"></i>JKM · Jaminan Kematian</span><span>{rupiah(item["jkm"])}</span></div>'
+        f'<div class="jg-fee-note">{icon("info")}{_esc(item["disclaimer"])}</div></div>'
+    )
+
+
+_CARD_RENDERERS = {"pelatihan": _pelatihan_html, "lowongan": _lowongan_html, "bpjs": _bpjs_html}
+
+
+def _message_html(msg: dict) -> str:
+    role = msg.get("role", "bot")
+    text = _esc(msg.get("text", "")).replace("\n", "<br>")
+    render_card = _CARD_RENDERERS.get(msg.get("card_type", ""))
+    cards = "".join(render_card(c) for c in msg.get("cards") or []) if render_card else ""
+    return (
+        f'<div class="jg-msg jg-msg-{role}"><div>{text}</div>{cards}'
+        f'<div class="jg-msg-time">{_esc(msg.get("time", ""))}</div></div>'
+    )
+
+
+TYPING_HTML = '<div class="jg-msg jg-msg-user jg-typing"><span></span><span></span><span></span></div>'
+
+
+def chat_html(messages: list[dict], compact: bool = False, typing: bool = False) -> str:
+    body = "".join(_message_html(m) for m in messages) + (TYPING_HTML if typing else "")
+    body_cls = "jg-chat-body jg-chat-body-compact" if compact else "jg-chat-body"
+    return (
+        '<div class="jg-chat-head">'
+        f'<span class="jg-chat-back">{icon("arrow_back")}</span>'
+        '<div class="jg-chat-avatar">JG</div>'
+        '<div class="jg-chat-id"><div class="jg-chat-name">JogoGawe '
+        f'<span class="jg-verified">{icon("verified")}</span></div>'
+        '<div class="jg-chat-status">Layanan kerja Disperinaker Surabaya</div></div>'
+        f'<span class="jg-chat-actions">{icon("more_vert")}</span></div>'
+        f'<div class="{body_cls}"><div class="jg-chat-stack">'
+        '<div class="jg-chat-day">Hari ini</div>'
+        f"{body}</div></div>"
+    )
+
+
+def chat_transcript(messages: list[dict], compact: bool = False, typing: bool = False) -> None:
+    """Header chat dan riwayat pesan. Tombol & input dirender oleh Streamlit di bawahnya."""
+    st.html(chat_html(messages, compact=compact, typing=typing))
+
+
+# ---------------------------------------------------------------------------
+# Dashboard
+# ---------------------------------------------------------------------------
+
+def _svg_img(svg: str, cls: str) -> str:
+    """st.html membuang <svg> inline, jadi SVG dikirim sebagai gambar data URI."""
+    if "xmlns" not in svg:
+        svg = svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ', 1)
+    data = base64.b64encode(svg.encode()).decode()
+    return f'<img class="{cls}" alt="" src="data:image/svg+xml;base64,{data}">'
+
+
+def sparkline_svg(values: list[float], color: str, width: int = 240, height: int = 48) -> str:
+    """Garis tren kecil dengan area berwarna di bawahnya."""
+    if len(values) < 2:
         return ""
-    btns = []
-    for opt in options:
-        icon = _icon_for_option(opt)
-        esc = html.escape(opt)
-        btns.append(
-            f'<button type="button" class="in-bubble-btn" data-qr-label="{esc}">'
-            f'<span class="material-symbols-outlined">{icon}</span>'
-            f'<span>{esc}</span>'
-            f'</button>'
+    lo, hi = min(values), max(values)
+    span = (hi - lo) or 1
+    step = width / (len(values) - 1)
+    pts = [(i * step, height - 4 - (v - lo) / span * (height - 10)) for i, v in enumerate(values)]
+    line = " ".join(f"{x:.1f},{y:.1f}" for x, y in pts)
+    area = f"0,{height} {line} {width},{height}"
+    gid = "spark" + color.strip("#")
+    return _svg_img(
+        f'<svg viewBox="0 0 {width} {height}" width="{width}" height="{height}" preserveAspectRatio="none">'
+        f'<defs><linearGradient id="{gid}" x1="0" y1="0" x2="0" y2="1">'
+        f'<stop offset="0" stop-color="{color}" stop-opacity="0.22"/>'
+        f'<stop offset="1" stop-color="{color}" stop-opacity="0"/></linearGradient></defs>'
+        f'<polygon points="{area}" fill="url(#{gid})"/>'
+        f'<polyline points="{line}" fill="none" stroke="{color}" stroke-width="2" '
+        f'stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>',
+        "jg-spark",
+    )
+
+
+def kpi_card(label: str, value: int, prev: int, color: str, bg: str, icon_name: str, history: list[float]) -> None:
+    diff = value - prev
+    if prev > 0:
+        pct = persen(abs(diff) / prev * 100)
+        up = diff >= 0
+        sign = "+" if up else "−"
+        delta = (
+            f'<span class="jg-delta {"up" if up else "down"}">{icon("trending_up" if up else "trending_down")}'
+            f'{sign}{pct}</span><span class="jg-delta-text">{sign}{angka(abs(diff))} dari bulan lalu</span>'
         )
-    return f'<div class="in-bubble-options">{"".join(btns)}</div>'
-
-
-def render_chat_shell(
-    messages: list[dict],
-    quick_replies: list[str] | None = None,
-    demo_running: bool = False,
-) -> None:
-    """Render seluruh bingkai chatbot (header + pesan + opsi di dalam bubble) dalam satu panggilan."""
-    bubbles_html = [
-        '<div class="chat-shell">',
-        _chat_header_html(),
-        '<div class="chat-body" id="jogogawe-chat-body">',
-        '<div class="chat-date-divider"><span class="chat-date-pill">Hari ini</span></div>',
-    ]
-
-    last_bot_idx = -1
-    for i, m in enumerate(messages):
-        if m.get("role", "bot") == "bot":
-            last_bot_idx = i
-
-    for idx, msg in enumerate(messages):
-        role = msg.get("role", "bot")
-        text_html = html.escape(str(msg.get("text", ""))).replace("\n", "<br>")
-        time_str = html.escape(str(msg.get("time", "09.15")))
-        cards = msg.get("cards") or []
-        card_type = msg.get("card_type", "")
-
-        if role == "user":
-            bubbles_html.append(
-                _clean_html(
-                    f"""
-                    <div class="msg-row-user">
-                        <div class="bubble-user">
-                            <div>{text_html}</div>
-                            <div class="msg-time"><span>{time_str}</span><span>✓✓</span></div>
-                        </div>
-                    </div>
-                    """
-                )
-            )
-        else:
-            cards_html = _format_cards_html(cards, card_type)
-            opts_html = ""
-            if idx == last_bot_idx and quick_replies and not demo_running:
-                opts_html = _format_in_bubble_options(quick_replies)
-            bubbles_html.append(
-                _clean_html(
-                    f"""
-                    <div class="msg-row-bot">
-                        <div class="bot-mini-avatar">
-                            <span class="material-symbols-outlined" style="font-size:16px;">smart_toy</span>
-                        </div>
-                        <div class="bubble-bot">
-                            <div>{text_html}</div>
-                            {cards_html}
-                            {opts_html}
-                            <div class="msg-time"><span>{time_str}</span></div>
-                        </div>
-                    </div>
-                    """
-                )
-            )
-
-    bubbles_html.append("</div></div>")
-    _render_raw_html("".join(bubbles_html))
-    # Auto-scroll ke pesan terbaru + hubungkan klik tombol di dalam bubble ke bridge Streamlit
-    components.html(
-        f"""
-        <script>
-        (function() {{
-            try {{
-                var doc = window.parent.document;
-                var el = doc.getElementById('jogogawe-chat-body');
-                if (el) {{
-                    el.scrollTop = el.scrollHeight;
-                }}
-                var btns = doc.querySelectorAll('.in-bubble-btn');
-                btns.forEach(function(b) {{
-                    b.onclick = function() {{
-                        var targetText = b.getAttribute('data-qr-label');
-                        var stBtns = doc.querySelectorAll('button');
-                        for (var i = 0; i < stBtns.length; i++) {{
-                            if (stBtns[i].innerText && stBtns[i].innerText.trim() === targetText) {{
-                                stBtns[i].click();
-                                break;
-                            }}
-                        }}
-                    }};
-                }});
-            }} catch (e) {{}}
-        }})();
-        </script>
-        <!-- msg_count:{len(messages)}_{len(quick_replies or [])} -->
-        """,
-        height=0,
+    else:
+        delta = '<span class="jg-delta-text">Belum ada data bulan sebelumnya</span>'
+    st.html(
+        f'<div class="jg-kpi" style="--kpi:{color}">'
+        f'<div class="jg-kpi-top">{icon_tile(icon_name, color, bg)}<div class="jg-kpi-label">{_esc(label)}</div></div>'
+        f'<div class="jg-kpi-value">{angka(value)}</div>'
+        f'<div class="jg-kpi-delta">{delta}</div>'
+        f"{sparkline_svg(history, color)}</div>"
     )
 
 
-def render_metric_card(title: str, value: int, delta_pct: float, accent_color: str, icon_name: str) -> None:
-    """Render satu kartu indikator dashboard Disperinaker (terpisah antar indikator)."""
-    val_fmt = f"{value:,}".replace(",", ".")
-    delta_fmt = f"+{delta_pct:.1f}% vs bulan lalu".replace(".", ",")
-    _render_raw_html(
-        f"""
-        <div class="metric-card">
-            <div class="metric-label">
-                <span>{html.escape(title)}</span>
-                <span class="material-symbols-outlined" style="color:{accent_color};font-size:20px;">{icon_name}</span>
-            </div>
-            <div class="metric-value-row">
-                <div class="metric-value">{val_fmt}</div>
-                <span class="metric-delta">▲ {delta_fmt}</span>
-            </div>
-        </div>
-        """
+def ring_card(title: str, pct: float, caption: str, color: str, help_text: str) -> None:
+    """Kartu dengan cincin persentase (SVG) untuk angka konversi."""
+    r = 34
+    c = 2 * 3.14159 * r
+    filled = max(0.0, min(pct, 100.0)) / 100 * c
+    st.html(
+        '<div class="jg-ring-card"><div class="jg-ring">'
+        + _svg_img(
+            f'<svg viewBox="0 0 84 84" width="84" height="84">'
+            f'<circle cx="42" cy="42" r="{r}" fill="none" stroke="#EDF1F5" stroke-width="9"/>'
+            f'<circle cx="42" cy="42" r="{r}" fill="none" stroke="{color}" stroke-width="9" stroke-linecap="round" '
+            f'stroke-dasharray="{filled:.1f} {c:.1f}" transform="rotate(-90 42 42)"/></svg>',
+            "jg-ring-img",
+        )
+        + f'<span class="jg-ring-value">{persen(pct)}</span></div>'
+        f'<div><div class="jg-ring-title">{_esc(title)}</div>'
+        f'<div class="jg-ring-caption">{_esc(caption)}</div>'
+        f'<div class="jg-ring-help">{_esc(help_text)}</div></div></div>'
     )
+
+
+def status_breakdown(counts: list[tuple[str, int, str]], title: str, caption: str) -> None:
+    """Satu batang bertumpuk + legenda untuk sebaran status."""
+    total = sum(n for _, n, _ in counts) or 1
+    bar = "".join(
+        f'<span style="width:{n / total * 100:.1f}%;background:{c}" title="{_esc(s)}: {n}"></span>'
+        for s, n, c in counts if n
+    )
+    legend = "".join(
+        f'<div class="jg-legend-row"><i style="background:{c}"></i><span>{_esc(s)}</span>'
+        f"<b>{angka(n)}</b><em>{persen(n / total * 100)}</em></div>"
+        for s, n, c in counts
+    )
+    st.html(
+        f'<div class="jg-status-card"><div class="jg-ring-title">{_esc(title)}</div>'
+        f'<div class="jg-ring-caption">{_esc(caption)}</div>'
+        f'<div class="jg-stack-bar">{bar}</div>{legend}</div>'
+    )
+
+
+def note(text: str, icon_name: str = "info") -> None:
+    st.html(f'<p class="jg-note">{icon(icon_name)}<span>{_esc(text)}</span></p>')

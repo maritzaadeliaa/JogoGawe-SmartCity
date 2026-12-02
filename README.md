@@ -1,39 +1,81 @@
-# JogoGawe-SmartCity
+# JogoGawe
 
-Prototype aplikasi **JogoGawe** untuk **Disperinaker Kota Surabaya** (wilayah pilot: Kecamatan Tambaksari — RW 01, RW 02, RW 03) berbasis **Python 3.10+ & Streamlit**, tanpa API eksternal dan tanpa database eksternal.
+Prototipe chatbot warga dan dashboard petugas untuk Disperinaker Kota Surabaya, wilayah pilot Kecamatan Tambaksari (RW 01–03). Dibuat dengan Python dan Streamlit, tanpa API atau database eksternal. Semua data adalah data simulasi.
 
-## Fitur Utama
-1. **Simulasi Chatbot (Rule-Based State Machine)**
-   - Menu 1: **Info Pelatihan** (berdasarkan bidang minat, menampilkan nama, durasi, biaya, dan kuota).
-   - Menu 2: **Lowongan Kerja Formal** (filter bidang & pendidikan SD/SMP/SMA/D3/S1).
-   - Menu 3: **Simulasi Iuran BPJS Ketenagakerjaan (BPU)** (menghitung estimasi iuran JKK+JKM dengan disclaimer resmi, meminta persetujuan data pribadi, menyimpan rujukan ter-masking, dan mengarahkan ke kanal resmi BPJS).
-   - Menu 4: **Bantuan Agen RW** (mencatat permintaan pendampingan ke tabel terpisah).
-   - Tombol demo otomatis: *"Jalankan contoh skenario: Pak Budi, tukang parkir di Tambaksari"*.
-2. **Login Petugas (RBAC Sederhana)**
-   - `petugas` / `petugas123` — lihat dashboard & unduh laporan bulanan.
-   - `admin` / `admin123` — lihat dashboard, unduh laporan, & unggah CSV/XLSX katalog pelatihan/lowongan.
-3. **Dashboard Disperinaker**
-   - 3 kartu indikator **terpisah**: Peserta Pelatihan, Penempatan Kerja Formal, dan Pekerja Tercatat Memiliki Jaminan Sosial.
-   - Konversi sederhana (Pelatihan → Penempatan Kerja, Simulasi Iuran → Rujukan BPJS).
-   - Grafik tren 10 bulan & sebaran per RW (RW 01–03).
-   - Tabel rujukan BPJS (data pribadi dimasker) dengan filter bulan, RW, dan status + unduh CSV.
+## Halaman
 
-## Cara Menjalankan
+**Beranda** menjelaskan JogoGawe dan latar belakangnya, dengan tautan ke dua halaman lain.
+
+**Chatbot warga** meniru alur chatbot WhatsApp berbasis aturan (rule-based). Ada empat menu:
+
+1. Info pelatihan – pelatihan vokasi per bidang, dengan durasi, biaya, dan kuota.
+2. Lowongan kerja formal – disaring menurut bidang dan pendidikan terakhir (SD sampai S1).
+3. Simulasi iuran BPJS Ketenagakerjaan (BPU) – perkiraan iuran JKK + JKM. Kalau warga setuju, nama dan nomor HP dicatat dalam bentuk tersamar sebagai rujukan, lalu warga diarahkan ke kanal resmi BPJS. JogoGawe tidak mendaftarkan warga ke BPJS.
+4. Bantuan agen RW – mencatat permintaan pendampingan ke tabel terpisah.
+
+Tombol **Putar skenario Pak Budi** menjalankan contoh lengkap menu 3: tukang parkir di RW 01 dengan penghasilan Rp 1.800.000.
+
+**Dashboard petugas** terkunci sampai login. Isinya:
+
+- tiga indikator yang dihitung terpisah: peserta pelatihan, penempatan kerja formal, dan pekerja yang tercatat punya jaminan sosial;
+- konversi pelatihan → penempatan dan simulasi iuran → rujukan BPJS pada bulan terakhir;
+- tren bulanan, sebaran per RW, dan jumlah pemakaian tiap menu chatbot;
+- tabel rujukan BPJS dan permintaan agen RW (nama dan HP disamarkan), dengan filter dan unduh CSV;
+- impor katalog pelatihan/lowongan dari CSV atau XLSX (khusus admin).
+
+Ada dua peran: **Petugas** (lihat dashboard, unduh laporan) dan **Admin** (ditambah impor katalog).
+
+## Menjalankan
+
+Butuh Python 3.10–3.13.
+
 ```bash
-cd JogoGawe-SmartCity
 python -m venv .venv
-# Windows PowerShell:
-.venv\Scripts\Activate.ps1
+source .venv/bin/activate          # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 streamlit run app.py
 ```
 
-## Struktur Proyek
-- `app.py` — Entry point Streamlit & navigasi sidebar.
-- `styles.css` — CSS custom mengacu pada desain HTML Stitch.
-- `utils/constants.py` — Konstanta simulasi iuran BPU, akun dummy, dan wilayah pilot.
-- `utils/data_generator.py` — Generator data dummy deterministik (`SEED = 42`) dengan pemisahan data publik & data pribadi.
-- `utils/chatbot_engine.py` — Rule-based state machine chatbot & skenario demo Pak Budi.
-- `utils/ui_components.py` — Komponen UI HTML/CSS untuk chatbot & dashboard.
-- `views/` — Halaman `chatbot_view.py`, `login_view.py`, dan `dashboard_view.py`.
-- `data/` — File CSV lokal (dibuat otomatis saat aplikasi dijalankan).
+Buka http://localhost:8501.
+
+### Akun petugas
+
+Akun tidak ditulis di kode. Kata sandi disimpan sebagai hash PBKDF2 di `.streamlit/secrets.toml`, yang tidak ikut git.
+
+```bash
+cp .streamlit/secrets.example.toml .streamlit/secrets.toml
+python scripts/hash_password.py     # tempel hasilnya ke password_hash tiap akun
+```
+
+Kalau dideploy ke Streamlit Community Cloud, isi yang sama ditempel di menu *Settings → Secrets*. Setelah lima kali salah kata sandi, form login terkunci 60 detik.
+
+File CSV di `data/` dibuat otomatis saat aplikasi pertama kali jalan (seed 42) dan bertambah setiap kali chatbot mencatat rujukan. Untuk kembali ke data awal, hapus folder `data/` lalu jalankan ulang.
+
+## Struktur
+
+```
+app.py                     navigasi tiga halaman (st.navigation)
+scripts/hash_password.py   membuat hash kata sandi untuk secrets.toml
+styles.css                 gaya bingkai chat, gelembung pesan, dan kartu indikator
+.streamlit/config.toml     warna, font, dan palet grafik
+assets/logo.svg
+utils/
+  constants.py             tarif simulasi iuran BPU, wilayah pilot
+  data_generator.py        data dummy; katalog publik dan data pribadi disimpan di file terpisah
+  chatbot_engine.py        state machine chatbot dan skenario Pak Budi
+  auth.py                  login: baca akun dari st.secrets, cek hash kata sandi
+  ui_components.py         potongan HTML untuk chat dan kartu indikator
+views/
+  landing_view.py
+  chatbot_view.py
+  dashboard_view.py
+  login_view.py
+stitch_jogogawe_chatbot_interface/   mockup HTML awal (referensi desain)
+```
+
+## Batasan prototipe
+
+- Batas percobaan login berlaku per sesi browser, belum per akun atau per alamat IP. Belum ada sesi berbatas waktu.
+- TLS bergantung pada tempat deploy (Streamlit Community Cloud sudah memakai HTTPS); aplikasi lokal berjalan di HTTP.
+- Tarif iuran BPU di `utils/constants.py` hanya untuk simulasi dan perlu dicocokkan dengan ketentuan BPJS Ketenagakerjaan yang berlaku.
+- Chatbot hanya memahami pilihan menu dan kata kunci sederhana, belum memakai NLP.

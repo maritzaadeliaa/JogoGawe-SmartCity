@@ -1,0 +1,18 @@
+# Lingkungan Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Data dummy dibuat ulang otomatis oleh utils/data_generator.py (SEED = 42)
+# dan berubah setiap kali chatbot dipakai, jadi tidak perlu ikut di-commit.
+data/
+
+# macOS / Office
+.DS_Store
+~$*.docx
+
+# Akun login (berisi hash kata sandi)
+.streamlit/secrets.toml
+
+Proposal FP Smart City Kelompok 8 Surabaya.docx

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import os
 import random
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
@@ -295,8 +295,8 @@ def save_rujukan_bpjs(
     """Simpan pengajuan rujukan BPJS baru ke tabel pribadi dengan data dimasker."""
     df = load_rujukan_bpjs()
     next_num = len(df) + 1
-    kode = f"RJ-2026-{next_num:03d}"
     now = datetime.now()
+    kode = f"RJ-{now.year}-{next_num:03d}"
     new_row = {
         "kode_rujukan": kode,
         "nama_warga": mask_name(nama),
@@ -304,8 +304,8 @@ def save_rujukan_bpjs(
         "rw": rw if rw in PILOT_RWS else PILOT_RWS[0],
         "jenis_pekerjaan": jenis_pekerjaan.strip(),
         "estimasi_iuran": int(estimasi_iuran),
-        "bulan_kode": "2026-11",
-        "tanggal": now.strftime("2026-11-%d"),
+        "bulan_kode": now.strftime("%Y-%m"),
+        "tanggal": now.strftime("%Y-%m-%d"),
         "status": "Proses Verifikasi",
     }
     df = pd.concat([pd.DataFrame([new_row]), df], ignore_index=True)
@@ -317,14 +317,14 @@ def save_pendampingan_rw(rw: str, nama: str = "Warga Tambaksari", kebutuhan: str
     """Simpan permintaan bantuan Agen RW ke tabel pribadi terpisah."""
     df = load_pendampingan()
     next_num = len(df) + 1
-    kode = f"AG-2026-{next_num:03d}"
     now = datetime.now()
+    kode = f"AG-{now.year}-{next_num:03d}"
     new_row = {
         "kode_tiket": kode,
         "rw": rw if rw in PILOT_RWS else PILOT_RWS[0],
         "nama_warga": mask_name(nama),
         "kebutuhan": kebutuhan,
-        "tanggal": now.strftime("2026-11-%d"),
+        "tanggal": now.strftime("%Y-%m-%d"),
         "status": "Menunggu Kontak Agen",
     }
     df = pd.concat([pd.DataFrame([new_row]), df], ignore_index=True)

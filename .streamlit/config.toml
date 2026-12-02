@@ -1,7 +1,21 @@
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
+
 [theme]
 base = "light"
-primaryColor = "#25A244"
-backgroundColor = "#F4F6FA"
-secondaryBackgroundColor = "#FFFFFF"
-textColor = "#1A1C20"
-font = "sans serif"
+primaryColor = "#0E7C66"
+backgroundColor = "#F3F5F8"
+secondaryBackgroundColor = "#EAEEF3"
+textColor = "#0E1B2C"
+borderColor = "#DCE2EA"
+linkColor = "#0E7C66"
+font = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+headingFont = "Plus Jakarta Sans:https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+baseRadius = "12px"
+baseFontSize = 15
+metricValueFontWeight = 700
+showWidgetBorder = true
+chartCategoricalColors = ["#2563EB", "#0E7C66", "#D97706"]

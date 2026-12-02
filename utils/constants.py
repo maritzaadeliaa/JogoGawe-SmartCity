@@ -1,45 +1,26 @@
-"""Konstanta aplikasi JogoGawe (simulasi BPJS BPU, akun RBAC, dan wilayah pilot)."""
+"""Konstanta JogoGawe: tarif simulasi iuran BPU dan wilayah pilot.
 
-# ==============================================================================
-# KONSTANTA SIMULASI IURAN BPJS KETENAGAKERJAAN (PEKERJA BUKAN PENERIMA UPAH / BPU)
-# contoh, sesuaikan dengan ketentuan BPJS Ketenagakerjaan yang berlaku
-# ==============================================================================
-BPJS_BPU_JKK_RATE = 0.01          # contoh, sesuaikan dengan ketentuan BPJS Ketenagakerjaan yang berlaku (1% JKK)
-BPJS_BPU_JKM_NOMINAL = 6800       # contoh, sesuaikan dengan ketentuan BPJS Ketenagakerjaan yang berlaku (Rp 6.800 JKM)
-BPJS_BPU_JHT_RATE = 0.02          # contoh, sesuaikan dengan ketentuan BPJS Ketenagakerjaan yang berlaku (2% JHT opsional)
-BPJS_BPU_MIN_DASAR_UPAH = 1000000 # contoh, sesuaikan dengan ketentuan BPJS Ketenagakerjaan yang berlaku
-BPJS_BPU_MAX_DASAR_UPAH = 20700000 # contoh, sesuaikan dengan ketentuan BPJS Ketenagakerjaan yang berlaku
-BPJS_DISCLAIMER = "Estimasi, bukan perhitungan resmi"
+Akun login tidak disimpan di kode; lihat utils/auth.py dan .streamlit/secrets.toml.
+"""
 
-# Kanal resmi BPJS Ketenagakerjaan (arahan rujukan, bukan pendaftaran langsung)
+# Tarif iuran BPJS Ketenagakerjaan untuk pekerja Bukan Penerima Upah (BPU).
+# Angka di bawah hanya untuk simulasi. Cocokkan dengan ketentuan BPJS
+# Ketenagakerjaan yang berlaku sebelum dipakai di luar demo.
+BPJS_BPU_JKK_RATE = 0.01              # JKK 1% dari penghasilan yang dilaporkan
+BPJS_BPU_JKM_NOMINAL = 6_800          # JKM nominal tetap per bulan
+BPJS_BPU_JHT_RATE = 0.02              # JHT 2% (opsional, belum dipakai di simulasi)
+BPJS_BPU_MIN_DASAR_UPAH = 1_000_000
+BPJS_BPU_MAX_DASAR_UPAH = 20_700_000
+BPJS_DISCLAIMER = "Estimasi, bukan perhitungan resmi BPJS Ketenagakerjaan."
+
+# Pendaftaran resmi tetap lewat kanal BPJS; JogoGawe hanya mencatat rujukan.
 BPJS_OFFICIAL_CHANNELS = [
     "Aplikasi Jamsostek Mobile (JMO)",
-    "Situs resmi: https://www.bpjsketenagakerjaan.go.id",
-    "Kantor Cabang BPJS Ketenagakerjaan Kota Surabaya atau Agen Perisai terdekat",
+    "bpjsketenagakerjaan.go.id",
+    "Kantor Cabang BPJS Ketenagakerjaan Surabaya atau agen Perisai terdekat",
 ]
 
-# ==============================================================================
-# WILAYAH PILOT & AKUN RBAC DUMMY
-# ==============================================================================
 PILOT_KECAMATAN = "Kecamatan Tambaksari"
 PILOT_RWS = ["RW 01", "RW 02", "RW 03"]
-
-# Akun dummy untuk simulasi RBAC (tanpa database eksternal)
-DUMMY_USERS = {
-    "petugas": {
-        "password": "petugas123",
-        "nama": "Rina Wulandari",
-        "role": "Petugas",
-        "wilayah": "Kec. Tambaksari",
-        "can_upload_csv": False,
-    },
-    "admin": {
-        "password": "admin123",
-        "nama": "Bambang Pratama",
-        "role": "Admin",
-        "wilayah": "Disperinaker Surabaya",
-        "can_upload_csv": True,
-    },
-}
 
 PENDIDIKAN_LEVELS = ["SD", "SMP", "SMA", "D3", "S1"]

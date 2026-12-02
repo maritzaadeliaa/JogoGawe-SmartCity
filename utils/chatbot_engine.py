@@ -1,4 +1,4 @@
-"""Mesin chatbot rule-based (state machine) untuk JogoGawe tanpa LLM."""
+"""Chatbot JogoGawe: state machine berbasis aturan, tanpa LLM."""
 
 from __future__ import annotations
 
@@ -21,6 +21,9 @@ from utils.data_generator import (
     save_pendampingan_rw,
     save_rujukan_bpjs,
 )
+from utils.ui_components import rupiah
+
+BACK = "Kembali ke menu"
 
 MAIN_MENU_OPTIONS = [
     "1. Info Pelatihan",
@@ -30,463 +33,352 @@ MAIN_MENU_OPTIONS = [
 ]
 
 MAIN_MENU_TEXT = (
-    "Halo! Aku JogoGawe, asisten kerja warga Kecamatan Tambaksari, Surabaya.\n"
-    "Silakan pilih layanan di bawah ini (klik tombol atau ketik angka 1-4):"
+    "Halo, aku JogoGawe dari Disperinaker Surabaya.\n"
+    "Pilih layanan di bawah, atau ketik angka 1–4. Ketik menu kapan saja untuk kembali ke sini."
 )
 
+BACK_WORDS = {"0", "menu", "kembali", "kembali ke menu", "menu utama", "batal"}
+
+
+# ---------------------------------------------------------------------------
+# State helpers
+# ---------------------------------------------------------------------------
 
 def _now_hhmm() -> str:
     return datetime.now().strftime("%H.%M")
 
 
-def init_chat_state(session_state: dict) -> None:
-    """Inisialisasi state percakapan chatbot pada session_state."""
-    if "chat_state" not in session_state:
-        session_state["chat_state"] = "MENU"
-    if "chat_context" not in session_state:
-        session_state["chat_context"] = {}
-    if "chat_messages" not in session_state:
-        session_state["chat_messages"] = [
-            {
-                "role": "bot",
-                "text": MAIN_MENU_TEXT,
-                "time": _now_hhmm(),
-                "cards": [],
-                "card_type": "",
-            }
-        ]
-    if "chat_quick_replies" not in session_state:
-        session_state["chat_quick_replies"] = list(MAIN_MENU_OPTIONS)
+def _msg(role: str, text: str, cards: list[dict] | None = None, card_type: str = "") -> dict:
+    return {"role": role, "text": text, "time": _now_hhmm(), "cards": cards or [], "card_type": card_type}
 
 
-def reset_chat_state(session_state: dict) -> None:
-    """Reset percakapan kembali ke menu awal."""
-    session_state["chat_state"] = "MENU"
-    session_state["chat_context"] = {}
-    session_state["chat_messages"] = [
-        {
-            "role": "bot",
-            "text": MAIN_MENU_TEXT,
-            "time": _now_hhmm(),
-            "cards": [],
-            "card_type": "",
-        }
-    ]
-    session_state["chat_quick_replies"] = list(MAIN_MENU_OPTIONS)
+def reset_chat_state(ss) -> None:
+    ss["chat_state"] = "MENU"
+    ss["chat_context"] = {}
+    ss["chat_messages"] = [_msg("bot", MAIN_MENU_TEXT)]
+    ss["chat_quick_replies"] = list(MAIN_MENU_OPTIONS)
 
 
-def _append_msg(
-    session_state: dict,
-    role: str,
-    text: str,
-    cards: list[dict] | None = None,
-    card_type: str = "",
-) -> None:
-    session_state["chat_messages"].append(
-        {
-            "role": role,
-            "text": text,
-            "time": _now_hhmm(),
-            "cards": cards or [],
-            "card_type": card_type,
-        }
-    )
+def init_chat_state(ss) -> None:
+    if "chat_messages" not in ss:
+        reset_chat_state(ss)
 
+
+def _say(ss, text: str, replies: list[str], cards: list[dict] | None = None, card_type: str = "") -> None:
+    ss["chat_messages"].append(_msg("bot", text, cards, card_type))
+    ss["chat_quick_replies"] = replies
+
+
+def _goto(ss, state: str) -> None:
+    ss["chat_state"] = state
+
+
+# ---------------------------------------------------------------------------
+# Parsing
+# ---------------------------------------------------------------------------
 
 def _parse_rupiah(text: str) -> int | None:
     digits = re.sub(r"[^\d]", "", text)
-    if not digits:
-        return None
-    val = int(digits)
-    return val if val > 0 else None
+    return int(digits) if digits and int(digits) > 0 else None
 
 
 def _match_menu_choice(norm: str) -> str | None:
-    if norm in {"1", "pelatihan", "info pelatihan", "1. info pelatihan"} or "pelatihan" in norm:
+    if norm.startswith("1") or "pelatihan" in norm:
         return "1"
-    if norm in {"2", "lowongan", "lowongan kerja", "lowongan kerja formal", "2. lowongan kerja formal"} or "lowongan" in norm:
+    if norm.startswith("2") or "lowongan" in norm:
         return "2"
-    if norm in {"3", "bpjs", "simulasi", "simulasi iuran bpjs", "simulasi iuran bpjs (bpu)", "3. simulasi iuran bpjs (bpu)"} or "bpjs" in norm or "iuran" in norm:
+    if norm.startswith("3") or "bpjs" in norm or "iuran" in norm:
         return "3"
-    if norm in {"4", "agen", "agen rw", "bantuan", "bantuan agen rw", "4. bantuan agen rw"} or "agen" in norm:
+    if norm.startswith("4") or "agen" in norm:
         return "4"
     return None
 
 
-def process_user_input(session_state: dict, raw_input: str) -> None:
-    """Proses input pengguna berdasarkan state saat ini (rule-based state machine)."""
-    user_text = raw_input.strip()
-    if not user_text:
+def _match_rw(norm: str) -> str | None:
+    compact = norm.replace(" ", "")
+    for rw in PILOT_RWS:
+        if compact in {rw.replace(" ", "").lower(), rw.split()[-1], str(int(rw.split()[-1]))}:
+            return rw
+    return None
+
+
+def _channels_text() -> str:
+    return "\n".join(f"• {c}" for c in BPJS_OFFICIAL_CHANNELS)
+
+
+# ---------------------------------------------------------------------------
+# Handlers per state
+# ---------------------------------------------------------------------------
+
+def _handle_menu(ss, norm: str, ctx: dict) -> None:
+    choice = _match_menu_choice(norm)
+    if choice is None:
+        _say(ss, "Aku belum paham pesan itu. Ketik angka 1–4 atau pilih menu di bawah.", list(MAIN_MENU_OPTIONS))
         return
 
-    _append_msg(session_state, "user", user_text)
-    norm = user_text.lower().strip()
-    state = session_state.get("chat_state", "MENU")
-    ctx = session_state.setdefault("chat_context", {})
+    increment_interaksi_menu(choice)
 
-    # Perintah global untuk kembali ke menu utama
-    if norm in {"0", "menu", "kembali", "kembali ke menu", "menu utama", "batal"}:
-        session_state["chat_state"] = "MENU"
-        session_state["chat_context"] = {}
-        _append_msg(session_state, "bot", MAIN_MENU_TEXT)
-        session_state["chat_quick_replies"] = list(MAIN_MENU_OPTIONS)
-        return
-
-    # ------------------------------------------------------------------
-    # STATE: MENU UTAMA
-    # ------------------------------------------------------------------
-    if state == "MENU":
-        choice = _match_menu_choice(norm)
-        if choice == "1":
-            increment_interaksi_menu("1")
-            df_plt = load_pelatihan()
-            bidang_list = sorted(df_plt["bidang"].dropna().unique().tolist())
-            session_state["chat_state"] = "PELATIHAN_BIDANG"
-            _append_msg(
-                session_state,
-                "bot",
-                "Kamu tertarik pelatihan di bidang apa? Pilih salah satu bidang di bawah ini atau ketik langsung:",
-            )
-            session_state["chat_quick_replies"] = bidang_list + ["Semua Bidang", "Kembali ke menu"]
-            return
-
-        if choice == "2":
-            increment_interaksi_menu("2")
-            df_lwg = load_lowongan()
-            bidang_list = sorted(df_lwg["bidang"].dropna().unique().tolist())
-            session_state["chat_state"] = "LOWONGAN_BIDANG"
-            _append_msg(
-                session_state,
-                "bot",
-                "Baik, mari cari lowongan kerja formal. Bidang pekerjaan apa yang kamu minati?",
-            )
-            session_state["chat_quick_replies"] = bidang_list + ["Semua Bidang", "Kembali ke menu"]
-            return
-
-        if choice == "3":
-            increment_interaksi_menu("3")
-            session_state["chat_state"] = "BPJS_PEKERJAAN"
-            _append_msg(
-                session_state,
-                "bot",
-                "Mari hitung estimasi iuran BPJS Ketenagakerjaan (pekerja Bukan Penerima Upah / BPU).\nApa jenis pekerjaanmu saat ini? (Contoh: Tukang Parkir, Kurir Paket, Penjahit, Ojek Online)",
-            )
-            session_state["chat_quick_replies"] = [
-                "Tukang Parkir",
-                "Kurir Paket",
-                "Penjahit Rumahan",
-                "Kembali ke menu",
-            ]
-            return
-
-        if choice == "4":
-            increment_interaksi_menu("4")
-            session_state["chat_state"] = "AGEN_RW_PILIH"
-            _append_msg(
-                session_state,
-                "bot",
-                "Kamu bisa meminta pendampingan tatap muka dari Agen RW Kecamatan Tambaksari.\nPilih wilayah RW tempat tinggalmu:",
-            )
-            session_state["chat_quick_replies"] = list(PILOT_RWS) + ["Kembali ke menu"]
-            return
-
-        # Input di luar menu 1-4
-        _append_msg(
-            session_state,
-            "bot",
-            "Maaf, aku belum paham. Silakan pilih menu 1-4:\n"
-            "1. Info Pelatihan\n"
-            "2. Lowongan Kerja Formal\n"
-            "3. Simulasi Iuran BPJS (BPU)\n"
-            "4. Bantuan Agen RW",
+    if choice == "1":
+        bidang = sorted(load_pelatihan()["bidang"].dropna().unique())
+        _goto(ss, "PELATIHAN_BIDANG")
+        _say(ss, "Kamu tertarik pelatihan di bidang apa?", bidang + ["Semua bidang", BACK])
+    elif choice == "2":
+        bidang = sorted(load_lowongan()["bidang"].dropna().unique())
+        _goto(ss, "LOWONGAN_BIDANG")
+        _say(ss, "Lowongan di bidang apa yang kamu cari?", bidang + ["Semua bidang", BACK])
+    elif choice == "3":
+        _goto(ss, "BPJS_PEKERJAAN")
+        _say(
+            ss,
+            "Aku bantu hitung perkiraan iuran BPJS Ketenagakerjaan untuk pekerja Bukan Penerima Upah (BPU).\n"
+            "Apa pekerjaanmu sekarang? Pilih contoh di bawah atau ketik sendiri.",
+            ["Tukang Parkir", "Kurir Paket", "Penjahit Rumahan", "Ojek Online", BACK],
         )
-        session_state["chat_quick_replies"] = list(MAIN_MENU_OPTIONS)
-        return
+    else:
+        _goto(ss, "AGEN_RW_PILIH")
+        _say(
+            ss,
+            "Agen RW bisa datang mendampingi kamu, misalnya untuk mendaftar pelatihan atau BPJS.\n"
+            "Kamu tinggal di RW berapa?",
+            list(PILOT_RWS) + [BACK],
+        )
 
-    # ------------------------------------------------------------------
-    # STATE: INFO PELATIHAN
-    # ------------------------------------------------------------------
-    if state == "PELATIHAN_BIDANG":
-        df_plt = load_pelatihan()
-        if "semua" in norm:
-            matched = df_plt.head(3)
-            label_bidang = "semua bidang"
-        else:
-            matched = df_plt[df_plt["bidang"].str.lower().str.contains(re.escape(norm), na=False)]
-            if matched.empty:
-                matched = df_plt[df_plt["nama"].str.lower().str.contains(re.escape(norm), na=False)]
-            label_bidang = user_text
 
+def _handle_pelatihan(ss, norm: str, user_text: str, ctx: dict) -> None:
+    df = load_pelatihan()
+    if "semua" in norm:
+        matched, label = df, "dari semua bidang"
+    else:
+        matched = df[df["bidang"].str.lower().str.contains(re.escape(norm), na=False)]
         if matched.empty:
-            bidang_list = sorted(df_plt["bidang"].dropna().unique().tolist())
-            _append_msg(
-                session_state,
-                "bot",
-                f"Pelatihan untuk '{user_text}' belum ditemukan. Silakan pilih bidang yang tersedia:",
-            )
-            session_state["chat_quick_replies"] = bidang_list + ["Semua Bidang", "Kembali ke menu"]
+            matched = df[df["nama"].str.lower().str.contains(re.escape(norm), na=False)]
+        label = f"bidang {user_text}"
+
+    if matched.empty:
+        bidang = sorted(df["bidang"].dropna().unique())
+        _say(ss, f"Belum ada pelatihan untuk “{user_text}”. Coba salah satu bidang ini:", bidang + ["Semua bidang", BACK])
+        return
+
+    cards = matched.head(3).to_dict(orient="records")
+    _goto(ss, "DONE")
+    _say(ss, f"Pelatihan {label} yang sedang buka:", ["2. Lowongan Kerja Formal", BACK], cards, "pelatihan")
+
+
+def _handle_lowongan_bidang(ss, norm: str, ctx: dict) -> None:
+    bidang = sorted(load_lowongan()["bidang"].dropna().unique())
+    if "semua" in norm:
+        ctx["lowongan_bidang"] = None
+    else:
+        hits = [b for b in bidang if norm in b.lower()]
+        if not hits:
+            _say(ss, "Bidang itu belum ada di daftar. Pilih salah satu:", bidang + ["Semua bidang", BACK])
             return
+        ctx["lowongan_bidang"] = hits[0]
 
-        cards = matched.head(3).to_dict(orient="records")
-        session_state["chat_state"] = "DONE_MENU"
-        _append_msg(
-            session_state,
-            "bot",
-            f"Berikut {len(cards)} pelatihan vokasi untuk {label_bidang} yang sedang buka:",
-            cards=cards,
-            card_type="pelatihan",
-        )
-        session_state["chat_quick_replies"] = ["Kembali ke menu"]
+    _goto(ss, "LOWONGAN_PENDIDIKAN")
+    _say(ss, "Apa pendidikan terakhirmu?", list(PENDIDIKAN_LEVELS) + [BACK])
+
+
+def _handle_lowongan_pendidikan(ss, user_text: str, ctx: dict) -> None:
+    edu = user_text.upper().strip()
+    if edu not in PENDIDIKAN_LEVELS:
+        _say(ss, "Pilih salah satu: SD, SMP, SMA, D3, atau S1.", list(PENDIDIKAN_LEVELS) + [BACK])
         return
 
-    # ------------------------------------------------------------------
-    # STATE: LOWONGAN KERJA FORMAL
-    # ------------------------------------------------------------------
-    if state == "LOWONGAN_BIDANG":
-        df_lwg = load_lowongan()
-        bidang_list = sorted(df_lwg["bidang"].dropna().unique().tolist())
-        if "semua" in norm:
-            ctx["lowongan_bidang"] = "SEMUA"
-        else:
-            matched_b = [b for b in bidang_list if norm in b.lower()]
-            if not matched_b:
-                _append_msg(
-                    session_state,
-                    "bot",
-                    "Bidang lowongan tidak dikenali. Pilih salah satu bidang di bawah ini:",
-                )
-                session_state["chat_quick_replies"] = bidang_list + ["Semua Bidang", "Kembali ke menu"]
-                return
-            ctx["lowongan_bidang"] = matched_b[0]
+    rank = {lvl: i for i, lvl in enumerate(PENDIDIKAN_LEVELS)}
+    df = load_lowongan()
+    eligible = df[df["pendidikan_min"].map(lambda x: rank.get(str(x).upper(), 99) <= rank[edu])]
+    bidang = ctx.get("lowongan_bidang")
 
-        session_state["chat_state"] = "LOWONGAN_PENDIDIKAN"
-        _append_msg(
-            session_state,
-            "bot",
-            "Apa pendidikan terakhir kamu? (SD / SMP / SMA / D3 / S1)",
-        )
-        session_state["chat_quick_replies"] = list(PENDIDIKAN_LEVELS) + ["Kembali ke menu"]
-        return
+    _goto(ss, "DONE")
+    replies = ["1. Info Pelatihan", BACK]
 
-    if state == "LOWONGAN_PENDIDIKAN":
-        edu = user_text.upper().strip()
-        if edu not in PENDIDIKAN_LEVELS:
-            _append_msg(
-                session_state,
-                "bot",
-                "Pilih salah satu tingkat pendidikan: SD, SMP, SMA, D3, atau S1.",
-            )
-            session_state["chat_quick_replies"] = list(PENDIDIKAN_LEVELS) + ["Kembali ke menu"]
+    if bidang:
+        in_field = eligible[eligible["bidang"] == bidang]
+        if not in_field.empty:
+            cards = in_field.head(3).to_dict(orient="records")
+            _say(ss, f"Lowongan {bidang} untuk lulusan {edu}:", replies, cards, "lowongan")
             return
-
-        df_lwg = load_lowongan()
-        rank = {lvl: idx for idx, lvl in enumerate(PENDIDIKAN_LEVELS)}
-        user_rank = rank[edu]
-
-        filtered = df_lwg[df_lwg["pendidikan_min"].map(lambda x: rank.get(str(x).upper(), 99) <= user_rank)]
-        bidang_sel = ctx.get("lowongan_bidang", "SEMUA")
-        if bidang_sel != "SEMUA":
-            sub = filtered[filtered["bidang"] == bidang_sel]
-            if not sub.empty:
-                filtered = sub
-
-        if filtered.empty:
-            _append_msg(
-                session_state,
-                "bot",
-                f"Belum ada lowongan formal yang cocok untuk pendidikan {edu} di bidang {bidang_sel}.",
-            )
-        else:
-            cards = filtered.head(3).to_dict(orient="records")
-            _append_msg(
-                session_state,
-                "bot",
-                f"Berikut {len(cards)} lowongan kerja formal yang sesuai (pendidikan {edu}):",
-                cards=cards,
-                card_type="lowongan",
-            )
-        session_state["chat_state"] = "DONE_MENU"
-        session_state["chat_quick_replies"] = ["Kembali ke menu"]
+        if eligible.empty:
+            _say(ss, f"Belum ada lowongan formal untuk lulusan {edu}.", replies)
+            return
+        cards = eligible.head(3).to_dict(orient="records")
+        _say(
+            ss,
+            f"Belum ada lowongan {bidang} untuk lulusan {edu}. Ini lowongan dari bidang lain yang bisa kamu lamar:",
+            replies,
+            cards,
+            "lowongan",
+        )
         return
 
-    # ------------------------------------------------------------------
-    # STATE: SIMULASI IURAN BPJS (BPU) & RUJUKAN
-    # ------------------------------------------------------------------
+    if eligible.empty:
+        _say(ss, f"Belum ada lowongan formal untuk lulusan {edu}.", replies)
+        return
+    cards = eligible.head(3).to_dict(orient="records")
+    _say(ss, f"Lowongan untuk lulusan {edu}:", replies, cards, "lowongan")
+
+
+def _handle_bpjs(ss, state: str, norm: str, user_text: str, ctx: dict) -> None:
     if state == "BPJS_PEKERJAAN":
         ctx["bpjs_pekerjaan"] = user_text
-        session_state["chat_state"] = "BPJS_PENGHASILAN"
-        _append_msg(
-            session_state,
-            "bot",
-            f"Oke, pekerjaan: {user_text}.\nBerapa rata-rata penghasilan per bulan kamu? (Ketik angka dalam Rupiah, contoh: 1800000)",
+        _goto(ss, "BPJS_PENGHASILAN")
+        _say(
+            ss,
+            "Berapa rata-rata penghasilanmu per bulan? Ketik angkanya, misalnya 1800000.",
+            ["1.800.000", "2.500.000", "3.500.000", BACK],
         )
-        session_state["chat_quick_replies"] = ["1.800.000", "2.800.000", "3.500.000", "Kembali ke menu"]
         return
 
     if state == "BPJS_PENGHASILAN":
         income = _parse_rupiah(user_text)
-        if income is None or income < 100000:
-            _append_msg(
-                session_state,
-                "bot",
-                "Masukkan nominal penghasilan per bulan yang valid (minimal 100000), contoh: 1800000.",
-            )
-            session_state["chat_quick_replies"] = ["1.800.000", "2.800.000", "Kembali ke menu"]
+        if income is None or income < 100_000:
+            _say(ss, "Angkanya belum terbaca. Ketik penghasilan per bulan dalam Rupiah, misalnya 1800000.", ["1.800.000", "2.500.000", BACK])
             return
-
         hasil = hitung_estimasi_iuran_bpu(income)
         ctx["bpjs_penghasilan"] = income
         ctx["bpjs_estimasi"] = hasil["total"]
-
-        income_fmt = f"Rp {income:,}".replace(",", ".")
-        pekerjaan = ctx.get("bpjs_pekerjaan", "Pekerja BPU")
-
-        card_payload = {
-            "total": hasil["total"],
-            "jkk": hasil["jkk"],
-            "jkm": hasil["jkm"],
-            "disclaimer": BPJS_DISCLAIMER,
-        }
-        session_state["chat_state"] = "BPJS_OFFER_RUJUKAN"
-        _append_msg(
-            session_state,
-            "bot",
-            f"Untuk {pekerjaan} dengan penghasilan {income_fmt}/bulan, berikut simulasi iuran BPU:\nApakah kamu ingin meminta rujukan pendaftaran ke BPJS Ketenagakerjaan?",
-            cards=[card_payload],
-            card_type="bpjs",
+        pekerjaan = ctx.get("bpjs_pekerjaan", "pekerja BPU")
+        card = {"total": hasil["total"], "jkk": hasil["jkk"], "jkm": hasil["jkm"], "disclaimer": BPJS_DISCLAIMER}
+        _goto(ss, "BPJS_OFFER_RUJUKAN")
+        _say(
+            ss,
+            f"Perkiraan untuk {pekerjaan} dengan penghasilan {rupiah(income)} per bulan:\n"
+            "Mau aku catat rujukan pendaftaran ke BPJS Ketenagakerjaan?",
+            ["Ya, catat rujukan", "Tidak, terima kasih", BACK],
+            [card],
+            "bpjs",
         )
-        session_state["chat_quick_replies"] = ["Minta rujukan pendaftaran", "Kembali ke menu"]
         return
 
     if state == "BPJS_OFFER_RUJUKAN":
         if "rujukan" in norm or norm in {"ya", "iya", "mau", "lanjut"}:
-            session_state["chat_state"] = "BPJS_CONSENT"
-            _append_msg(
-                session_state,
-                "bot",
-                "Sebelum mencatat rujukan, kami membutuhkan persetujuanmu:\n"
-                "Apakah kamu setuju data nama dan nomor HP dicatat dalam bentuk disamarkan (masked) untuk diteruskan sebagai rujukan informasi ke kanal resmi BPJS Ketenagakerjaan?",
+            _goto(ss, "BPJS_CONSENT")
+            _say(
+                ss,
+                "Untuk mencatat rujukan, aku perlu nama dan nomor HP-mu. Di dashboard petugas, "
+                "keduanya hanya tampil sebagian (contoh: Budi S***, 0812****789).\n"
+                "Kamu setuju datamu dicatat untuk rujukan ini?",
+                ["Setuju", "Tidak setuju", BACK],
             )
-            session_state["chat_quick_replies"] = ["Setuju", "Tidak Setuju", "Kembali ke menu"]
             return
-
-        _append_msg(session_state, "bot", "Silakan pilih 'Minta rujukan pendaftaran' atau 'Kembali ke menu'.")
-        session_state["chat_quick_replies"] = ["Minta rujukan pendaftaran", "Kembali ke menu"]
+        if "tidak" in norm:
+            _goto(ss, "DONE")
+            _say(ss, "Baik. Kalau nanti mau mendaftar sendiri, kanal resminya:\n" + _channels_text(), [BACK])
+            return
+        _say(ss, "Pilih “Ya, catat rujukan” atau “Tidak, terima kasih”.", ["Ya, catat rujukan", "Tidak, terima kasih", BACK])
         return
 
     if state == "BPJS_CONSENT":
-        if "tidak" in norm or norm in {"tolak", "nggak", "ga"}:
-            channels = "\n".join(f"• {c}" for c in BPJS_OFFICIAL_CHANNELS)
-            session_state["chat_state"] = "DONE_MENU"
-            _append_msg(
-                session_state,
-                "bot",
-                "Baik, data pribadimu tidak kami simpan.\nKamu tetap bisa mendaftar mandiri melalui kanal resmi BPJS Ketenagakerjaan:\n"
-                + channels,
-            )
-            session_state["chat_quick_replies"] = ["Kembali ke menu"]
+        if "tidak" in norm or norm in {"tolak", "nggak", "ga", "gak"}:
+            _goto(ss, "DONE")
+            _say(ss, "Baik, tidak ada data yang dicatat. Kamu tetap bisa mendaftar sendiri lewat:\n" + _channels_text(), [BACK])
             return
-
-        if "setuju" in norm or norm in {"ya", "iya", "ok"}:
-            session_state["chat_state"] = "BPJS_NAMA"
-            _append_msg(session_state, "bot", "Terima kasih. Silakan ketik nama lengkapmu:")
-            session_state["chat_quick_replies"] = ["Kembali ke menu"]
+        if "setuju" in norm or norm in {"ya", "iya", "ok", "oke"}:
+            _goto(ss, "BPJS_NAMA")
+            _say(ss, "Terima kasih. Siapa nama lengkapmu?", [BACK])
             return
-
-        _append_msg(session_state, "bot", "Pilih 'Setuju' untuk lanjut atau 'Tidak Setuju' untuk membatalkan.")
-        session_state["chat_quick_replies"] = ["Setuju", "Tidak Setuju", "Kembali ke menu"]
+        _say(ss, "Pilih “Setuju” untuk lanjut atau “Tidak setuju” untuk berhenti.", ["Setuju", "Tidak setuju", BACK])
         return
 
     if state == "BPJS_NAMA":
         ctx["bpjs_nama"] = user_text
-        session_state["chat_state"] = "BPJS_HP"
-        _append_msg(session_state, "bot", "Silakan ketik nomor HP aktifmu (contoh: 08123456789):")
-        session_state["chat_quick_replies"] = ["Kembali ke menu"]
+        _goto(ss, "BPJS_HP")
+        _say(ss, "Nomor HP yang aktif? Contoh: 08123456789", [BACK])
         return
 
     if state == "BPJS_HP":
         digits = re.sub(r"[^\d]", "", user_text)
         if len(digits) < 8:
-            _append_msg(session_state, "bot", "Nomor HP tidak valid. Ketik minimal 8 digit angka (contoh: 08123456789):")
-            session_state["chat_quick_replies"] = ["Kembali ke menu"]
+            _say(ss, "Nomor HP minimal 8 angka. Coba ketik lagi, contoh: 08123456789", [BACK])
             return
         ctx["bpjs_hp"] = digits
-        session_state["chat_state"] = "BPJS_RW"
-        _append_msg(session_state, "bot", "Pilih wilayah RW tempat tinggalmu di Kecamatan Tambaksari:")
-        session_state["chat_quick_replies"] = list(PILOT_RWS) + ["Kembali ke menu"]
+        _goto(ss, "BPJS_RW")
+        _say(ss, "Kamu tinggal di RW berapa?", list(PILOT_RWS) + [BACK])
         return
 
     if state == "BPJS_RW":
-        rw_match = next((r for r in PILOT_RWS if r.lower() == norm or r.replace(" ", "").lower() == norm.replace(" ", "")), None)
-        if not rw_match:
-            _append_msg(session_state, "bot", "Pilih salah satu wilayah RW pilot: RW 01, RW 02, atau RW 03.")
-            session_state["chat_quick_replies"] = list(PILOT_RWS) + ["Kembali ke menu"]
+        rw = _match_rw(norm)
+        if not rw:
+            _say(ss, "Layanan ini baru tersedia di RW 01, RW 02, dan RW 03 Tambaksari.", list(PILOT_RWS) + [BACK])
             return
-
         nama = ctx.get("bpjs_nama", "Warga")
-        hp = ctx.get("bpjs_hp", "08120000000")
-        pekerjaan = ctx.get("bpjs_pekerjaan", "Pekerja BPU")
-        estimasi = ctx.get("bpjs_estimasi", 24800)
-
+        hp = ctx.get("bpjs_hp", "")
         kode = save_rujukan_bpjs(
             nama=nama,
             no_hp=hp,
-            rw=rw_match,
-            jenis_pekerjaan=pekerjaan,
-            estimasi_iuran=estimasi,
+            rw=rw,
+            jenis_pekerjaan=ctx.get("bpjs_pekerjaan", "Pekerja BPU"),
+            estimasi_iuran=ctx.get("bpjs_estimasi", 0),
         )
-        channels = "\n".join(f"• {c}" for c in BPJS_OFFICIAL_CHANNELS)
-        session_state["chat_state"] = "DONE_MENU"
-        _append_msg(
-            session_state,
-            "bot",
-            f"Rujukan berhasil dicatat dengan kode {kode}.\n"
-            f"Data tersimpan aman (disamarkan): {mask_name(nama)} | {mask_phone(hp)} | {rw_match}.\n\n"
-            "Catatan penting: JogoGawe hanya mencatat rujukan dan TIDAK mendaftarkan secara langsung. "
-            "Silakan lanjutkan pendaftaran resmi melalui kanal BPJS Ketenagakerjaan:\n"
-            + channels,
+        _goto(ss, "DONE")
+        _say(
+            ss,
+            f"Rujukan tercatat dengan kode {kode}.\n"
+            f"Yang tersimpan: {mask_name(nama)} · {mask_phone(hp)} · {rw}.\n\n"
+            "JogoGawe tidak mendaftarkanmu ke BPJS. Selesaikan pendaftaran lewat salah satu kanal resmi:\n"
+            + _channels_text(),
+            ["4. Bantuan Agen RW", BACK],
         )
-        session_state["chat_quick_replies"] = ["Kembali ke menu"]
+
+
+def _handle_agen(ss, norm: str) -> None:
+    rw = _match_rw(norm)
+    if not rw:
+        _say(ss, "Agen RW baru tersedia di RW 01, RW 02, dan RW 03 Tambaksari.", list(PILOT_RWS) + [BACK])
         return
-
-    # ------------------------------------------------------------------
-    # STATE: BANTUAN AGEN RW
-    # ------------------------------------------------------------------
-    if state == "AGEN_RW_PILIH":
-        rw_match = next((r for r in PILOT_RWS if r.lower() == norm or r.replace(" ", "").lower() == norm.replace(" ", "")), None)
-        if not rw_match:
-            _append_msg(session_state, "bot", "Pilih wilayah RW yang tersedia: RW 01, RW 02, atau RW 03.")
-            session_state["chat_quick_replies"] = list(PILOT_RWS) + ["Kembali ke menu"]
-            return
-
-        tiket = save_pendampingan_rw(rw=rw_match)
-        session_state["chat_state"] = "DONE_MENU"
-        _append_msg(
-            session_state,
-            "bot",
-            f"Permintaan pendampingan dicatat (Tiket: {tiket}) untuk wilayah {rw_match}, Kecamatan Tambaksari.\n"
-            f"Agen {rw_match} setempat akan segera menghubungi kamu untuk jadwal pendampingan.",
-        )
-        session_state["chat_quick_replies"] = ["Kembali ke menu"]
-        return
-
-    # ------------------------------------------------------------------
-    # STATE: SELESAI / KEMBALI KE MENU
-    # ------------------------------------------------------------------
-    _append_msg(
-        session_state,
-        "bot",
-        "Maaf, aku belum paham. Silakan pilih 'Kembali ke menu' atau ketik 'menu' untuk memulai layanan lain.",
+    tiket = save_pendampingan_rw(rw=rw)
+    _goto(ss, "DONE")
+    _say(
+        ss,
+        f"Permintaan pendampingan tercatat dengan nomor tiket {tiket}.\n"
+        f"Agen {rw} akan menghubungimu untuk mengatur jadwal.",
+        [BACK],
     )
-    session_state["chat_quick_replies"] = ["Kembali ke menu"]
 
 
-# Langkah skenario demo otomatis: Pak Budi, tukang parkir di Tambaksari
+def process_user_input(ss, raw_input: str) -> None:
+    """Proses satu pesan pengguna sesuai state percakapan saat ini."""
+    user_text = raw_input.strip()
+    if not user_text:
+        return
+
+    ss["chat_messages"].append(_msg("user", user_text))
+    norm = user_text.lower()
+    state = ss.get("chat_state", "MENU")
+    ctx = ss.setdefault("chat_context", {})
+
+    if norm in BACK_WORDS:
+        _goto(ss, "MENU")
+        ss["chat_context"] = {}
+        _say(ss, "Mau dibantu apa lagi?", list(MAIN_MENU_OPTIONS))
+        return
+
+    if state in {"MENU", "DONE"}:
+        # Dari state DONE, pilihan menu langsung (mis. tombol "1. Info Pelatihan") tetap diproses.
+        if state == "DONE" and _match_menu_choice(norm) is None:
+            _say(ss, "Ketik menu untuk melihat layanan lain.", [BACK])
+            return
+        _goto(ss, "MENU")
+        _handle_menu(ss, norm, ctx)
+    elif state == "PELATIHAN_BIDANG":
+        _handle_pelatihan(ss, norm, user_text, ctx)
+    elif state == "LOWONGAN_BIDANG":
+        _handle_lowongan_bidang(ss, norm, ctx)
+    elif state == "LOWONGAN_PENDIDIKAN":
+        _handle_lowongan_pendidikan(ss, user_text, ctx)
+    elif state.startswith("BPJS_"):
+        _handle_bpjs(ss, state, norm, user_text, ctx)
+    elif state == "AGEN_RW_PILIH":
+        _handle_agen(ss, norm)
+
+
+# Skenario demo: Pak Budi, tukang parkir di Tambaksari.
 DEMO_PAK_BUDI_INPUTS = [
     "3. Simulasi Iuran BPJS (BPU)",
     "Tukang Parkir",
     "1800000",
-    "Minta rujukan pendaftaran",
+    "Ya, catat rujukan",
     "Setuju",
     "Budi Santoso",
     "08123456789",
